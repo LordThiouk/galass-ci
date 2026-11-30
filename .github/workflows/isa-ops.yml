@@ -1,0 +1,173 @@
+name: ISA ops
+run-name: isa-ops ${{ inputs.label }} → ${{ inputs.target_repo }}@${{ inputs.branch }}
+
+# Micro-workflow manuel (Papa, 30/11/2026) : applique une suite d'opérations ISATool.ts
+# (replace | tick | untick | human-tick | append) sur une ISA d'un dépôt Galass, avec la clé
+# ISA_STAMP_KEY de la CI (même clé que les stamps FullRun), puis verify, gitleaks, commit + push
+# sur la branche ciblée (jamais main/master). Modèle : isa-human-tick.yml.
+# ops_b64 = base64 d'un tableau JSON, ex. [{"op":"replace","old":"…","new":"…"},
+#   {"op":"human-tick","isc":"ISC-50","evidence":"…"},{"op":"tick","isc":"ISC-22","evidence":"…"},
+#   {"op":"untick","isc":"ISC-51","reason":"…"},{"op":"append","section":"Decisions","text":"…"}]
+on:
+  workflow_dispatch:
+    inputs:
+      target_repo:
+        description: "Dépôt Galass ciblé (même liste blanche que isa-human-tick.yml)"
+        required: true
+        type: choice
+        options:
+          - Galass_Driver
+          - Galass_Rider
+          - Galass_backend
+      branch:
+        description: "Branche du dépôt ciblé à modifier (jamais main/master)"
+        required: true
+        type: string
+      isa_path:
+        description: "Chemin de l'ISA dans le dépôt ciblé"
+        required: true
+        type: string
+      ops_b64:
+        description: "Opérations : tableau JSON encodé en base64"
+        required: true
+        type: string
+      label:
+        description: "Libellé court du lot d'opérations (nom du run et message de commit)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isa-ops-${{ inputs.target_repo }}-${{ inputs.branch }}
+
+env:
+  BUN_VERSION: "1.4.4"
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
+jobs:
+  isa-ops:
+    if: github.actor == 'LordThiouk' && github.triggering_actor == 'LordThiouk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash --noprofile --norc -euo pipefail {0}
+    steps:
+      - name: Entrées
+        env:
+          IN_BRANCH: ${{ inputs.branch }}
+          IN_ISA_PATH: ${{ inputs.isa_path }}
+          IN_OPS: ${{ inputs.ops_b64 }}
+          IN_LABEL: ${{ inputs.label }}
+        run: |
+          fail() { echo "::error::$1" >&2; exit 64; }
+          low="${IN_BRANCH,,}"
+          [[ "$low" != "main" && "$low" != "master" ]] || fail "branch refusée : jamais main/master"
+          [[ "$IN_BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ && "$IN_BRANCH" != *..* ]] || fail "branch invalide"
+          [[ "$IN_ISA_PATH" =~ ^[A-Za-z0-9._/-]+\.md$ && "$IN_ISA_PATH" != /* && "$IN_ISA_PATH" != *..* ]] || fail "isa_path invalide"
+          [[ "$IN_LABEL" =~ ^[A-Za-z0-9._\ -]{1,60}$ ]] || fail "label invalide"
+          echo "$IN_OPS" | base64 -d | jq -e 'type=="array" and length>0 and length<=40 and all(.[]; (.op|IN("replace","tick","untick","human-tick","append")))' >/dev/null \
+            || fail "ops_b64 invalide (tableau JSON de 1 à 40 ops connues)"
+
+      - name: Checkout galass-ci (allowed-repos.sh)
+        uses: actions/checkout@v4
+        with:
+          path: ci
+          persist-credentials: false
+
+      - name: Valider target_repo (liste blanche unique)
+        env:
+          IN_TARGET_REPO: ${{ inputs.target_repo }}
+        run: |
+          . "$GITHUB_WORKSPACE/ci/opencode/allowed-repos.sh"
+          allowed_repo "$IN_TARGET_REPO" || { echo "::error::target_repo invalide : refusé"; exit 1; }
+
+      - name: Checkout dépôt ciblé
+        uses: actions/checkout@v4
+        with:
+          repository: LordThiouk/${{ inputs.target_repo }}
+          ref: ${{ inputs.branch }}
+          token: ${{ secrets.GALASS_TOKEN }}
+          path: target
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout LifeOS (lecture seule, ISATool.ts)
+        uses: actions/checkout@v4
+        with:
+          repository: LordThiouk/lifeos
+          ref: main
+          token: ${{ secrets.LIFEOS_READ_TOKEN }}
+          path: lifeos
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Opérations ISATool (clé CI)
+        env:
+          ISA_STAMP_KEY: ${{ secrets.ISA_STAMP_KEY }}
+          IN_ISA_PATH: ${{ inputs.isa_path }}
+          IN_OPS: ${{ inputs.ops_b64 }}
+        run: |
+          [ -n "${ISA_STAMP_KEY:-}" ] || { echo "::error::secret ISA_STAMP_KEY absent"; exit 1; }
+          echo "::add-mask::$ISA_STAMP_KEY"
+          export PATH="$HOME/.bun/bin:$PATH"
+          # La clé d'empreinte d'ISATool vit dans un fichier : on y écrit le secret CI (mode 600),
+          # pour que les stamps restent ceux de la CI.
+          S="$HOME/.claude/LIFEOS/MEMORY/STATE"; mkdir -p "$S"; umask 077
+          printf '%s' "$ISA_STAMP_KEY" > "$S/.isa-stamp-key"
+          T="$GITHUB_WORKSPACE/lifeos/LIFEOS/TOOLS/ISATool.ts"
+          ABS="$GITHUB_WORKSPACE/target/$IN_ISA_PATH"
+          [ -f "$ABS" ] || { echo "::error::ISA introuvable : $IN_ISA_PATH"; exit 1; }
+          H=$(bun "$T" --help 2>&1 || true); [[ "$H" == *human-tick* ]] || { echo "::error::ISATool sans human-tick : arrêt sans écrire"; exit 1; }
+          bun "$T" verify "$ABS" || { echo "::error::ISA déjà invalide avant les ops : arrêt sans écrire"; exit 1; }
+          OPS=$(echo "$IN_OPS" | base64 -d); n=$(echo "$OPS" | jq length)
+          for i in $(seq 0 $((n-1))); do
+            o=$(echo "$OPS" | jq -c ".[$i]"); op=$(echo "$o" | jq -r .op); g(){ echo "$o" | jq -r ".$1 // empty"; }
+            echo "── op $((i+1))/$n : $op $(g isc)"
+            case "$op" in
+              replace)    bun "$T" replace "$ABS" --old "$(g old)" --new "$(g new)" ;;
+              tick)       bun "$T" tick "$ABS" --isc "$(g isc)" --evidence "$(g evidence)" ;;
+              untick)     bun "$T" untick "$ABS" --isc "$(g isc)" --reason "$(g reason)" ;;
+              human-tick) bun "$T" human-tick "$ABS" --isc "$(g isc)" --evidence "$(g evidence)" --by "Papa Diop"
+                          bun "$T" human-verify "$ABS" --isc "$(g isc)" ;;
+              append)     bun "$T" append "$ABS" --section "$(g section)" --text "$(g text)" ;;
+            esac
+          done
+          bun "$T" verify "$ABS"
+          rm -f "$S/.isa-stamp-key"
+          grep -m1 '^progress:' "$ABS" || true
+
+      - name: gitleaks
+        working-directory: target
+        run: |
+          f="$RUNNER_TEMP/gitleaks.tgz"
+          curl -sSfL -o "$f" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $f" | sha256sum -c --quiet
+          tar -xzf "$f" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" detect --source . --no-banner --redact || { echo "::error::gitleaks a trouvé un secret"; exit 1; }
+
+      - name: Commit + push (branche ciblée, jamais main/master)
+        working-directory: target
+        env:
+          IN_BRANCH: ${{ inputs.branch }}
+          IN_ISA_PATH: ${{ inputs.isa_path }}
+          IN_LABEL: ${{ inputs.label }}
+          IN_TARGET_REPO: ${{ inputs.target_repo }}
+          PUSH_TOKEN: ${{ secrets.GALASS_TOKEN }}
+        run: |
+          low="${IN_BRANCH,,}"
+          [[ "$low" != "main" && "$low" != "master" ]] || { echo "::error::refus main/master"; exit 1; }
+          if git diff --quiet -- "$IN_ISA_PATH"; then echo "Rien à committer."; exit 0; fi
+          git config user.name "isa-ops-bot"
+          git config user.email "isa-ops-bot@users.noreply.github.com"
+          git add "$IN_ISA_PATH"
+          git commit -m "chore(isa): ${IN_LABEL} [skip ci]"
+          echo "::add-mask::$PUSH_TOKEN"
+          git push "https://x-access-token:${PUSH_TOKEN}@github.com/LordThiouk/${IN_TARGET_REPO}.git" "HEAD:refs/heads/${IN_BRANCH}"
+          echo "Poussé sur LordThiouk/${IN_TARGET_REPO}@${IN_BRANCH}"
