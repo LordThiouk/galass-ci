@@ -69,7 +69,7 @@ jobs:
           [[ "$IN_BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ && "$IN_BRANCH" != *..* ]] || fail "branch invalide"
           [[ "$IN_ISA_PATH" =~ ^[A-Za-z0-9._/-]+\.md$ && "$IN_ISA_PATH" != /* && "$IN_ISA_PATH" != *..* ]] || fail "isa_path invalide"
           [[ "$IN_LABEL" =~ ^[A-Za-z0-9._\ -]{1,60}$ ]] || fail "label invalide"
-          echo "$IN_OPS" | base64 -d | jq -e 'type=="array" and length>0 and length<=40 and all(.[]; (.op|IN("replace","tick","untick","human-tick","append")))' >/dev/null \
+          echo "$IN_OPS" | base64 -d | jq -e 'type=="array" and length>0 and length<=40 and all(.[]; (.op|IN("adopt","replace","tick","untick","human-tick","append")))' >/dev/null \
             || fail "ops_b64 invalide (tableau JSON de 1 à 40 ops connues)"
 
       - name: Checkout galass-ci (allowed-repos.sh)
@@ -125,9 +125,14 @@ jobs:
           ABS="$GITHUB_WORKSPACE/target/$IN_ISA_PATH"
           [ -f "$ABS" ] || { echo "::error::ISA introuvable : $IN_ISA_PATH"; exit 1; }
           H=$(bun "$T" --help 2>&1 || true); [[ "$H" == *human-tick* ]] || { echo "::error::ISATool sans human-tick : arrêt sans écrire"; exit 1; }
-          bun "$T" verify "$ABS" || { echo "::error::ISA déjà invalide avant les ops : arrêt sans écrire"; exit 1; }
           OPS=$(echo "$IN_OPS" | base64 -d); n=$(echo "$OPS" | jq length)
+          # adopt (OK Papa 30/11) : seulement en 1re op, re-signe l'ISA héritée sans toucher au contenu.
+          if [ "$(echo "$OPS" | jq -r '.[0].op')" = "adopt" ]; then
+            bun "$T" adopt "$ABS"; OPS=$(echo "$OPS" | jq -c '.[1:]'); n=$(echo "$OPS" | jq length)
+          fi
+          bun "$T" verify "$ABS" || { echo "::error::ISA déjà invalide avant les ops : arrêt sans écrire"; exit 1; }
           for i in $(seq 0 $((n-1))); do
+            [ "$n" -gt 0 ] || break
             o=$(echo "$OPS" | jq -c ".[$i]"); op=$(echo "$o" | jq -r .op); g(){ echo "$o" | jq -r ".$1 // empty"; }
             echo "── op $((i+1))/$n : $op $(g isc)"
             case "$op" in
