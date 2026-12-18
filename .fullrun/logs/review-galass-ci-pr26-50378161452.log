@@ -28,3 +28,7 @@ Silence 180s sans nouvelle sortie (journal=32 o) : coupure opencode pid=6459
 
 > build · flint-v1.1-free
 
+Silence 180s sans nouvelle sortie (journal=37 o) : coupure opencode pid=7009
+
+> build · hy4-flash-free
+
