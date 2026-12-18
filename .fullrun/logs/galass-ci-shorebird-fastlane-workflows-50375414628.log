@@ -219,3 +219,17 @@ $ mkdir -p docs/patches scripts
 ← Write docs/patches/shorebird-patch.yml
 Wrote file successfully.
 
+← Write docs/patches/store-release.yml
+Wrote file successfully.
+
+← Write docs/SHOREBIRD_FASTLANE_CI.md
+Wrote file successfully.
+
+← Write scripts/test_release_workflows_security.sh
+Wrote file successfully.
+
+$ chmod +x scripts/test_release_workflows_security.sh && ./scripts/test_release_workflows_security.sh
+OK   docs/patches/shorebird-patch.yml
+OK   docs/patches/store-release.yml
+OK: 2 workflow(s) conformes (PyYAML=True)
+
