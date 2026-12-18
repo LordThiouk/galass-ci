@@ -5,3 +5,14 @@ Silence 180s sans nouvelle sortie (journal=46 o) : coupure opencode pid=4142
 
 > build · subq-savant-1.4-free
 
+Silence 180s sans nouvelle sortie (journal=42 o) : coupure opencode pid=4800
+Error: {
+  "name": "UnknownError",
+  "data": {
+    "message": "Unexpected server error. Check server logs for details.",
+    "ref": "err_7ffec0fb"
+  }
+}
+
+> build · mimo-v2.6-flash-free
+
