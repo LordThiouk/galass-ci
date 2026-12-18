@@ -1,3 +1,7 @@
 
 > build · deepseek-v4.1-flash-free
 
+Silence 180s sans nouvelle sortie (journal=46 o) : coupure opencode pid=4142
+
+> build · subq-savant-1.4-free
+
