@@ -213,3 +213,9 @@ runs:
 
     # actions/cache reports only exact hits, and a restore-keys match (an
 
+$ mkdir -p docs/patches scripts
+(no output)
+
+← Write docs/patches/shorebird-patch.yml
+Wrote file successfully.
+
