@@ -1,0 +1,199 @@
+name: Shorebird OTA Patch
+
+# Workflow modèle (dépôt galass-ci public) — à copier dans .github/workflows/shorebird-patch.yml
+# Patch OTA Shorebird pour Galass_Rider / Galass_Driver, déclenchement manuel uniquement.
+# Aucun secret en clair ; tous les inputs passent par des variables d'environnement.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Application cible
+        required: true
+        type: choice
+        options:
+          - rider
+          - driver
+      platform:
+        description: Plateforme à patcher
+        required: true
+        type: choice
+        default: android
+        options:
+          - android
+          - ios
+          - both
+      ref:
+        description: Branche ou tag du dépôt de l'application
+        required: true
+        default: main
+        type: string
+      release_version:
+        description: Version Shorebird ciblée (ex. 1.1.3+113)
+        required: true
+        type: string
+      track:
+        description: Canal Shorebird
+        required: true
+        type: choice
+        default: stable
+        options:
+          - stable
+          - staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shorebird-patch-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate workflow inputs
+        env:
+          INPUT_APP: ${{ inputs.app }}
+          INPUT_PLATFORM: ${{ inputs.platform }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          INPUT_TRACK: ${{ inputs.track }}
+        run: |
+          set -euo pipefail
+          fail() { echo "Invalid input: $*" >&2; exit 1; }
+
+          case "$INPUT_APP" in
+            rider) REPOSITORY="LordThiouk/Galass_Rider" ;;
+            driver) REPOSITORY="LordThiouk/Galass_Driver" ;;
+            *) fail "app" ;;
+          esac
+
+          case "$INPUT_PLATFORM" in
+            android|ios|both) ;;
+            *) fail "platform" ;;
+          esac
+
+          case "$INPUT_TRACK" in
+            stable|staging) ;;
+            *) fail "track" ;;
+          esac
+
+          [ -n "$INPUT_REF" ] || fail "ref is empty"
+          [ "${#INPUT_REF}" -le 255 ] || fail "ref is too long"
+          [[ "$INPUT_REF" =~ ^[A-Za-z0-9._/+-]+$ ]] || fail "ref contains forbidden characters"
+          case "$INPUT_REF" in
+            *..*) fail "ref must not contain .." ;;
+            -*) fail "ref must not start with -" ;;
+          esac
+
+          [ -n "$INPUT_RELEASE_VERSION" ] || fail "release_version is empty"
+          [ "${#INPUT_RELEASE_VERSION}" -le 128 ] || fail "release_version is too long"
+          [[ "$INPUT_RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\+[0-9]+)?$ ]] || fail "release_version format"
+
+          {
+            echo "app=$INPUT_APP"
+            echo "platform=$INPUT_PLATFORM"
+            echo "ref=$INPUT_REF"
+            echo "release_version=$INPUT_RELEASE_VERSION"
+            echo "track=$INPUT_TRACK"
+            echo "repository=$REPOSITORY"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Cleanup temporary files
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP"/galass-* "$RUNNER_TEMP"/google-play-service-account.json "$RUNNER_TEMP"/AuthKey.p8 "$RUNNER_TEMP"/ExportOptions.plist || true
+
+  patch-android:
+    name: Patch Android
+    needs: validate
+    if: needs.validate.outputs.platform == 'android' || needs.validate.outputs.platform == 'both'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production-patch
+    steps:
+      - name: Checkout private app repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.validate.outputs.repository }}
+          ref: ${{ needs.validate.outputs.ref }}
+          token: ${{ secrets.GALASS_REPOS_READ_TOKEN }}
+          path: app
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Shorebird and Flutter
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          flutter-version: '3.44.8'
+
+      - name: Apply Shorebird Android patch
+        working-directory: app
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+          TRACK: ${{ needs.validate.outputs.track }}
+          SHOREBIRD_FLUTTER_VERSION: '3.44.8'
+        run: |
+          set -euo pipefail
+          umask 077
+          args=(patch --platforms=android "--release-version=${RELEASE_VERSION}")
+          if [ "$TRACK" = "staging" ]; then
+            args+=(--staging)
+          fi
+          shorebird "${args[@]}"
+
+      - name: Cleanup temporary and sensitive files
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP"/galass-* "$RUNNER_TEMP"/google-play-service-account.json "$RUNNER_TEMP"/AuthKey.p8 "$RUNNER_TEMP"/ExportOptions.plist || true
+
+  patch-ios:
+    name: Patch iOS
+    needs: validate
+    if: needs.validate.outputs.platform == 'ios' || needs.validate.outputs.platform == 'both'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: production-patch
+    steps:
+      - name: Checkout private app repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.validate.outputs.repository }}
+          ref: ${{ needs.validate.outputs.ref }}
+          token: ${{ secrets.GALASS_REPOS_READ_TOKEN }}
+          path: app
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Shorebird and Flutter
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          flutter-version: '3.44.8'
+
+      - name: Apply Shorebird iOS patch
+        working-directory: app
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+          TRACK: ${{ needs.validate.outputs.track }}
+          SHOREBIRD_FLUTTER_VERSION: '3.44.8'
+        run: |
+          set -euo pipefail
+          umask 077
+          args=(patch --platforms=ios --no-codesign "--release-version=${RELEASE_VERSION}")
+          if [ "$TRACK" = "staging" ]; then
+            args+=(--staging)
+          fi
+          shorebird "${args[@]}"
+
+      - name: Cleanup temporary and sensitive files
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP"/galass-* "$RUNNER_TEMP"/google-play-service-account.json "$RUNNER_TEMP"/AuthKey.p8 "$RUNNER_TEMP"/ExportOptions.plist || true
