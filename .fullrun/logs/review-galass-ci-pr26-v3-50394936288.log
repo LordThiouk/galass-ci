@@ -1,0 +1,28 @@
+
+> build · deepseek-v4.1-flash-free
+
+→ Read /home/runner/work/_temp/oc/prompt.md
+
+$ pwd; ls -la; git status; git branch --show-current; git log --oneline -3
+/home/runner/work/lifeos-ci/lifeos-ci/target
+total 48
+drwxr-xr-x 8 runner runner 4096 Dec 18 21:51 .
+drwxr-xr-x 5 runner runner 4096 Dec 18 21:51 ..
+drwxr-xr-x 7 runner runner 4096 Dec 18 21:51 .git
+drwxr-xr-x 3 runner runner 4096 Dec 18 21:51 .github
+-rw-r--r-- 1 runner runner 6960 Dec 18 21:51 CLEANUP.md
+-rw-r--r-- 1 runner runner  973 Dec 18 21:51 README.md
+-rw-r--r-- 1 runner runner 3843 Dec 18 21:51 REVIEW-CLEAN.md
+drwxr-xr-x 3 runner runner 4096 Dec 18 21:51 docs
+drwxr-xr-x 2 runner runner 4096 Dec 18 21:51 opencode
+drwxr-xr-x 2 runner runner 4096 Dec 18 21:51 prompts
+drwxr-xr-x 2 runner runner 4096 Dec 18 21:51 scripts
+On branch review/shorebird-fastlane-workflows-pr26
+Your branch is up to date with 'origin/review/shorebird-fastlane-workflows-pr26'.
+
+nothing to commit, working tree clean
+review/shorebird-fastlane-workflows-pr26
+6fc302a wip: test securite workflows et suivi
+75e2059 wip: doc shorerebird fastlane ci et readme
+0ebd028 wip: workflows shorebird patch et store release
+
