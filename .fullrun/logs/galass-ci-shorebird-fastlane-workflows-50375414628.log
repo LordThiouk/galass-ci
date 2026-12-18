@@ -2,3 +2,214 @@
 > build · deepseek-v4.1-flash-free
 
 → Read /home/runner/work/_temp/oc/prompt.md
+
+$ pwd && git status --short --branch && git log --oneline -5 && ls -la
+/home/runner/work/lifeos-ci/lifeos-ci/target
+## feat/shorebird-fastlane-workflows...origin/feat/shorebird-fastlane-workflows
+9a45f38 ci(isa-ops): op adopt en tête (re-signe une ISA héritée, OK Papa 30/11)
+9fa130e ci: isa-ops — replace/tick/untick/human-tick/append ISATool avec la clé CI (OK Papa 30/11)
+51741c7 feat(ci): PHPUnit Galass_backend depuis galass-ci (public) (#25)
+2a9c3c6 feat(ci): deploy staging branch depuis galass-ci (public) (#24)
+a34cab2 lifeos-ci task clean-galass-ci (clean/product-ci-2026-11-25) (#22)
+total 40
+drwxr-xr-x 6 runner runner 4096 Dec 18 19:49 .
+drwxr-xr-x 5 runner runner 4096 Dec 18 19:49 ..
+drwxr-xr-x 7 runner runner 4096 Dec 18 19:51 .git
+drwxr-xr-x 3 runner runner 4096 Dec 18 19:49 .github
+-rw-r--r-- 1 runner runner 6960 Dec 18 19:49 CLEANUP.md
+-rw-r--r-- 1 runner runner  763 Dec 18 19:49 README.md
+-rw-r--r-- 1 runner runner 3843 Dec 18 19:49 REVIEW-CLEAN.md
+drwxr-xr-x 2 runner runner 4096 Dec 18 19:49 opencode
+drwxr-xr-x 2 runner runner 4096 Dec 18 19:49 prompts
+
+$ find . -maxdepth 3 -not -path './.git/*' -not -path '*/node_modules/*' | sort | head -80
+.
+./.git
+./.github
+./.github/workflows
+./.github/workflows/deploy-staging-branch.yml
+./.github/workflows/isa-human-tick.yml
+./.github/workflows/isa-ops.yml
+./.github/workflows/phpunit.yml
+./CLEANUP.md
+./README.md
+./REVIEW-CLEAN.md
+./opencode
+./opencode/allowed-repos.sh
+./prompts
+./prompts/review-clean.md
+
+→ Read README.md
+
+$ command -v python3; python3 -c "import yaml; print('pyyaml ok')" 2>&1; command -v gitleaks || true; command -v shellcheck || true
+/usr/bin/python3
+pyyaml ok
+/usr/local/bin/gitleaks
+/usr/bin/shellcheck
+
+→ Read .github/workflows/phpunit.yml
+
+$ curl -fsSL https://raw.githubusercontent.com/shorebirdtech/setup-shorebird/main/action.yml | head -80 || true
+name: Setup Shorebird
+description: Install the Shorebird CLI
+
+branding:
+  icon: check-circle
+  color: yellow
+
+inputs:
+  cache:
+    description: "Cache the Shorebird installation and artifacts. Default: false"
+    required: false
+    default: "false"
+  shorebird-version:
+    description: >-
+      Not recommended. Pins the Shorebird CLI release to install (the version
+      `shorebird --version` prints, e.g. 1.6.125; not a Flutter version).
+      Defaults to the latest stable release. Shorebird's servers stop
+      accepting old CLI versions over time, so a pinned version will
+      eventually break. To build with a specific Flutter version, pass
+      --flutter-version to `shorebird release` instead.
+    required: false
+    default: ""
+  flutter-version:
+    description: >-
+      Also install Shorebird's Flutter, precache its build artifacts, and put
+      `flutter` and `dart` on PATH: a Flutter version (e.g. 3.38.5), a
+      commit, or `latest` for the Flutter this Shorebird CLI builds with, as
+      `shorebird release --flutter-version` takes it (not `system` or `fvm`).
+      Default: none, Flutter isn't put on PATH. Before Shorebird CLI 1.6.148,
+      only `latest` goes on PATH (without precaching); another version gives a
+      warning and is downloaded by `shorebird release` as before. With `cache`
+      true the cache is keyed on its revision (or the CLI's own Flutter's).
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Determine Install Path (MacOS / Linux)
+      if: ${{ runner.os != 'Windows' }}
+      id: install-path
+      run: |
+        install_path=$([ -z "${XDG_CONFIG_HOME-}" ] && printf %s "${HOME}/.shorebird" || printf %s "${XDG_CONFIG_HOME}/shorebird")
+        echo "path=$install_path" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    - name: Determine Install Path (Windows)
+      if: ${{ runner.os == 'Windows' }}
+      id: install-path-windows
+      run: |
+        $install_path = [IO.Path]::Combine($home, ".shorebird")
+        Write-Output "path=$install_path" >> $env:GITHUB_OUTPUT
+      shell: pwsh
+
+    # The cache is keyed on the Flutter revision the build uses, so a build
+    # with another Flutter version misses rather than restoring a cache
+    # without it, and each revision's cache restores whenever a build (a patch
+    # to an older release, say) uses it again. The CLI release is in the key
+    # too, so a new one is saved once: its first run restores that revision's
+    # older cache (restore-keys), upgrades the CLI and saves under the new key.
+    - name: 🔎 Resolve Flutter Revision
+      if: ${{ inputs.cache == 'true' }}
+      id: flutter-revision
+      env:
+        FLUTTER_VERSION: ${{ inputs.flutter-version }}
+        SHOREBIRD_VERSION: ${{ inputs.shorebird-version }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/resolve_cache_key.sh"
+      shell: bash
+
+    - name: 💾 Configure Shorebird Cache
+      if: ${{ inputs.cache == 'true' }}
+      id: cache-shorebird
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.install-path.outputs.path || steps.install-path-windows.outputs.path }}
+        key: shorebird-${{ runner.os }}-${{ runner.arch }}-flutter-${{ steps.flutter-revision.outputs.revision }}-cli-${{ steps.flutter-revision.outputs.cli }}
+        # A pinned CLI restores only its own cache: an upgrade would move it.
+        restore-keys: ${{ inputs.shorebird-version == '' && format('shorebird-{0}-{1}-flutter-{2}-cli-', runner.os, runner.arch, steps.flutter-revision.outputs.revision) || '' }}
+
+    # actions/cache reports only exact hits, and a restore-keys match (an
+
+$ curl -fsSL https://raw.githubusercontent.com/shorebirdtech/setup-shorebird/v1/action.yml | head -80 || true
+name: Setup Shorebird
+description: Install the Shorebird CLI
+
+branding:
+  icon: check-circle
+  color: yellow
+
+inputs:
+  cache:
+    description: "Cache the Shorebird installation and artifacts. Default: false"
+    required: false
+    default: "false"
+  shorebird-version:
+    description: >-
+      Not recommended. Pins the Shorebird CLI release to install (the version
+      `shorebird --version` prints, e.g. 1.6.125; not a Flutter version).
+      Defaults to the latest stable release. Shorebird's servers stop
+      accepting old CLI versions over time, so a pinned version will
+      eventually break. To build with a specific Flutter version, pass
+      --flutter-version to `shorebird release` instead.
+    required: false
+    default: ""
+  flutter-version:
+    description: >-
+      Also install Shorebird's Flutter, precache its build artifacts, and put
+      `flutter` and `dart` on PATH: a Flutter version (e.g. 3.38.5), a
+      commit, or `latest` for the Flutter this Shorebird CLI builds with, as
+      `shorebird release --flutter-version` takes it (not `system` or `fvm`).
+      Default: none, Flutter isn't put on PATH. Before Shorebird CLI 1.6.148,
+      only `latest` goes on PATH (without precaching); another version gives a
+      warning and is downloaded by `shorebird release` as before. With `cache`
+      true the cache is keyed on its revision (or the CLI's own Flutter's).
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Determine Install Path (MacOS / Linux)
+      if: ${{ runner.os != 'Windows' }}
+      id: install-path
+      run: |
+        install_path=$([ -z "${XDG_CONFIG_HOME-}" ] && printf %s "${HOME}/.shorebird" || printf %s "${XDG_CONFIG_HOME}/shorebird")
+        echo "path=$install_path" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    - name: Determine Install Path (Windows)
+      if: ${{ runner.os == 'Windows' }}
+      id: install-path-windows
+      run: |
+        $install_path = [IO.Path]::Combine($home, ".shorebird")
+        Write-Output "path=$install_path" >> $env:GITHUB_OUTPUT
+      shell: pwsh
+
+    # The cache is keyed on the Flutter revision the build uses, so a build
+    # with another Flutter version misses rather than restoring a cache
+    # without it, and each revision's cache restores whenever a build (a patch
+    # to an older release, say) uses it again. The CLI release is in the key
+    # too, so a new one is saved once: its first run restores that revision's
+    # older cache (restore-keys), upgrades the CLI and saves under the new key.
+    - name: 🔎 Resolve Flutter Revision
+      if: ${{ inputs.cache == 'true' }}
+      id: flutter-revision
+      env:
+        FLUTTER_VERSION: ${{ inputs.flutter-version }}
+        SHOREBIRD_VERSION: ${{ inputs.shorebird-version }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/resolve_cache_key.sh"
+      shell: bash
+
+    - name: 💾 Configure Shorebird Cache
+      if: ${{ inputs.cache == 'true' }}
+      id: cache-shorebird
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.install-path.outputs.path || steps.install-path-windows.outputs.path }}
+        key: shorebird-${{ runner.os }}-${{ runner.arch }}-flutter-${{ steps.flutter-revision.outputs.revision }}-cli-${{ steps.flutter-revision.outputs.cli }}
+        # A pinned CLI restores only its own cache: an upgrade would move it.
+        restore-keys: ${{ inputs.shorebird-version == '' && format('shorebird-{0}-{1}-flutter-{2}-cli-', runner.os, runner.arch, steps.flutter-revision.outputs.revision) || '' }}
+
+    # actions/cache reports only exact hits, and a restore-keys match (an
+
