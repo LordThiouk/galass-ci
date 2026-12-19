@@ -1,0 +1,24 @@
+
+> build · deepseek-v4.1-flash-free
+
+→ Read /home/runner/work/_temp/oc/prompt.md
+
+$ pwd && ls -la && git rev-parse HEAD && git log -3 --oneline && git status --short --branch
+/home/runner/work/lifeos-ci/lifeos-ci/target
+total 44
+drwxr-xr-x 7 runner runner 4096 Dec 19 22:04 .
+drwxr-xr-x 5 runner runner 4096 Dec 19 22:04 ..
+drwxr-xr-x 7 runner runner 4096 Dec 19 22:05 .git
+drwxr-xr-x 3 runner runner 4096 Dec 19 22:04 .github
+-rw-r--r-- 1 runner runner 6960 Dec 19 22:04 CLEANUP.md
+-rw-r--r-- 1 runner runner 1061 Dec 19 22:04 README.md
+-rw-r--r-- 1 runner runner 3843 Dec 19 22:04 REVIEW-CLEAN.md
+drwxr-xr-x 2 runner runner 4096 Dec 19 22:04 opencode
+drwxr-xr-x 2 runner runner 4096 Dec 19 22:04 prompts
+drwxr-xr-x 2 runner runner 4096 Dec 19 22:04 scripts
+69de018334a12cfdfb1e05f9708e5ea890b8f9c0
+69de018 lifeos-ci task flutter-check-galass-ci (feat/flutter-check-ci) (#28)
+f52e98a Merge pull request #27 from LordThiouk/feat/activate-shorebird-fastlane-workflows
+a079fa4 chore: retirer toute référence à docs/ dans README et le test sécurité
+## fix/flutter-check-analyze-flags...origin/fix/flutter-check-analyze-flags
+
