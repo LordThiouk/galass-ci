@@ -1,0 +1,94 @@
+name: Flutter Check
+
+# Vérification Flutter (analyze + test) d'une branche ou d'un SHA de Galass_Rider / Galass_Driver.
+# Déclenchement manuel uniquement, aucun code du dépôt testé n'est modifié ni publié.
+run-name: flutter-check ${{ inputs.repo }}@${{ inputs.ref }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Dépôt Flutter à tester
+        required: true
+        type: choice
+        options:
+          - Galass_Rider
+          - Galass_Driver
+      ref:
+        description: Branche ou SHA à tester
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Flutter analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Validate workflow inputs
+        env:
+          INPUT_REPO: ${{ inputs.repo }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          fail() { echo "Invalid input: $*" >&2; exit 1; }
+
+          case "$INPUT_REPO" in
+            Galass_Rider|Galass_Driver) ;;
+            *) fail "repo must be Galass_Rider or Galass_Driver" ;;
+          esac
+
+          [ -n "$INPUT_REF" ] || fail "ref is empty"
+          [ "${#INPUT_REF}" -le 255 ] || fail "ref is too long"
+          [[ "$INPUT_REF" =~ ^[A-Za-z0-9._/+-]+$ ]] || fail "ref contains forbidden characters"
+          case "$INPUT_REF" in
+            *..*) fail "ref must not contain .." ;;
+            -*) fail "ref must not start with -" ;;
+          esac
+
+      - name: Checkout app repository
+        id: checkout
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: LordThiouk/${{ inputs.repo }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.GALASS_TOKEN }}
+          path: app
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Report checkout failure
+        if: steps.checkout.outcome == 'failure'
+        env:
+          INPUT_REPO: ${{ inputs.repo }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          echo "::error::Checkout of LordThiouk/${INPUT_REPO}@${INPUT_REF} failed: the read token does not have access to this repository (or the ref does not exist)." >&2
+          exit 1
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.9'
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        working-directory: app
+        run: flutter --version
+
+      - name: Flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: Flutter analyze
+        working-directory: app
+        run: flutter analyze
+
+      - name: Flutter test
+        working-directory: app
+        run: flutter test
