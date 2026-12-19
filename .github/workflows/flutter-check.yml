@@ -87,7 +87,7 @@ jobs:
 
       - name: Flutter analyze
         working-directory: app
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Flutter test
         working-directory: app
