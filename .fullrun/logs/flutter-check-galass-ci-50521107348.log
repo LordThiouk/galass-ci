@@ -2,3 +2,161 @@
 > build · deepseek-v4.1-flash-free
 
 → Read /home/runner/work/_temp/oc/prompt.md
+
+$ ls -la /home/runner/work/lifeos-ci/lifeos-ci/ && ls -la /home/runner/work/lifeos-ci/
+total 20
+drwxr-xr-x  5 runner runner 4096 Dec 19 18:04 .
+drwxr-xr-x  3 runner runner 4096 Dec 19 18:04 ..
+drwxr-xr-x  8 runner runner 4096 Dec 19 18:04 ci
+dr-xr-xr-x 16 runner runner 4096 Dec 19 18:04 lifeos
+drwxr-xr-x  7 runner runner 4096 Dec 19 18:04 target
+total 12
+drwxr-xr-x 3 runner runner 4096 Dec 19 18:04 .
+drwxr-xr-x 6 runner runner 4096 Dec 19 18:04 ..
+drwxr-xr-x 5 runner runner 4096 Dec 19 18:04 lifeos-ci
+
+$ pwd && ls -la && git rev-parse --show-toplevel && git status && git branch -a && git log -3 --oneline
+/home/runner/work/lifeos-ci/lifeos-ci/target
+total 44
+drwxr-xr-x 7 runner runner 4096 Dec 19 18:04 .
+drwxr-xr-x 5 runner runner 4096 Dec 19 18:04 ..
+drwxr-xr-x 7 runner runner 4096 Dec 19 18:05 .git
+drwxr-xr-x 3 runner runner 4096 Dec 19 18:04 .github
+-rw-r--r-- 1 runner runner 6960 Dec 19 18:04 CLEANUP.md
+-rw-r--r-- 1 runner runner  886 Dec 19 18:04 README.md
+-rw-r--r-- 1 runner runner 3843 Dec 19 18:04 REVIEW-CLEAN.md
+drwxr-xr-x 2 runner runner 4096 Dec 19 18:04 opencode
+drwxr-xr-x 2 runner runner 4096 Dec 19 18:04 prompts
+drwxr-xr-x 2 runner runner 4096 Dec 19 18:04 scripts
+/home/runner/work/lifeos-ci/lifeos-ci/target
+On branch feat/flutter-check-ci
+Your branch is up to date with 'origin/feat/flutter-check-ci'.
+
+nothing to commit, working tree clean
+* feat/flutter-check-ci
+  remotes/origin/clean/product-ci-2026-11-25
+  remotes/origin/cursor/deploy-staging-branch-e410
+  remotes/origin/cursor/phpunit-galass-ci-e410
+  remotes/origin/feat/extra-repos-e2e-2026-11-15
+  remotes/origin/feat/flutter-check-ci
+  remotes/origin/feat/fullrun-autosave-wip-2026-11-16
+  remotes/origin/feat/fullrun-chain-secure-2026-11-22
+  remotes/origin/feat/fullrun-start-step-2026-11-17
+  remotes/origin/feat/fullrun-turn-end-resume-2026-11-16
+  remotes/origin/feat/multistop-e2e-2026-11-15
+  remotes/origin/fix/carry-merge-on-persist-2026-11-23
+  remotes/origin/fix/done-check-agent-name-2026-11-17
+  remotes/origin/fix/done-check-task-envelope-2026-11-22
+  remotes/origin/fix/done-check-verdict-cli
+  remotes/origin/fix/emu-e2e-ref
+  remotes/origin/fix/fullrun-checkpoint-watchdog-verdicts-2026-11-16
+  remotes/origin/fix/fullrun-verdict-rotation-2026-11-17
+  remotes/origin/fix/opencode-task-runner-temp
+  remotes/origin/fix/porte-carry-perime-2026-11-24
+  remotes/origin/fullrun-job-chain
+  remotes/origin/fullrun-logs/clean-docs-galass-ci-pr27-50423622632
+  remotes/origin/fullrun-logs/fix-galass-ci-pr26-v2-50419066169
+  remotes/origin/fullrun-logs/galass-ci-shorebird-fastlane-workflows-50375414628
+  remotes/origin/fullrun-logs/review-galass-ci-pr26-50378161452
+  remotes/origin/fullrun-logs/review-galass-ci-pr26-v3-50394936288
+  remotes/origin/main
+  remotes/origin/state/galass-2026-11-25
+f52e98a Merge pull request #27 from LordThiouk/feat/activate-shorebird-fastlane-workflows
+a079fa4 chore: retirer toute référence à docs/ dans README et le test sécurité
+92b6767 chore: retirer docs/patches/store-release.yml du dépôt public galass-ci
+
+$ ls -la .github/workflows scripts prompts opencode
+.github/workflows:
+total 68
+drwxr-xr-x 2 runner runner  4096 Dec 19 18:04 .
+drwxr-xr-x 3 runner runner  4096 Dec 19 18:04 ..
+-rw-r--r-- 1 runner runner  8085 Dec 19 18:04 deploy-staging-branch.yml
+-rw-r--r-- 1 runner runner  8553 Dec 19 18:04 isa-human-tick.yml
+-rw-r--r-- 1 runner runner  8281 Dec 19 18:04 isa-ops.yml
+-rw-r--r-- 1 runner runner  1750 Dec 19 18:04 phpunit.yml
+-rw-r--r-- 1 runner runner  6558 Dec 19 18:04 shorebird-patch.yml
+-rw-r--r-- 1 runner runner 13413 Dec 19 18:04 store-release.yml
+
+opencode:
+total 12
+drwxr-xr-x 2 runner runner 4096 Dec 19 18:04 .
+drwxr-xr-x 7 runner runner 4096 Dec 19 18:04 ..
+-rwxr-xr-x 1 runner runner  905 Dec 19 18:04 allowed-repos.sh
+
+prompts:
+total 12
+drwxr-xr-x 2 runner runner 4096 Dec 19 18:04 .
+drwxr-xr-x 7 runner runner 4096 Dec 19 18:04 ..
+-rw-r--r-- 1 runner runner 1031 Dec 19 18:04 review-clean.md
+
+scripts:
+total 24
+drwxr-xr-x 2 runner runner  4096 Dec 19 18:04 .
+drwxr-xr-x 7 runner runner  4096 Dec 19 18:04 ..
+-rwxr-xr-x 1 runner runner 14056 Dec 19 18:04 test_release_workflows_security.sh
+
+→ Read .github/workflows/phpunit.yml
+→ Read .github/workflows/shorebird-patch.yml
+→ Read scripts/test_release_workflows_security.sh
+→ Read README.md
+
+← Write .github/workflows/flutter-check.yml
+Wrote file successfully.
+
+$ git add .github/workflows/flutter-check.yml && git commit -m "wip: add flutter analyze/test workflow" && git rev-parse HEAD
+[feat/flutter-check-ci cb49785] wip: add flutter analyze/test workflow
+ 1 file changed, 94 insertions(+)
+ create mode 100644 .github/workflows/flutter-check.yml
+cb4978598ac351c4689b981e77e6c3b816736046
+
+← Edit README.md
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/README.md
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/README.md
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/README.md
+@@ -2,8 +2,9 @@
+ 
+ CI **produit** des dépôts Galass (`Galass_Driver`, `Galass_Rider`, `Galass_backend`, `galass-emu-actions-pub`) : ce dépôt ne contient que ce qui teste, vérifie ou déploie le produit. Workflows :
+ 
+ - `phpunit.yml` — PHPUnit de `Galass_backend` (`workflow_dispatch` / `workflow_call`, `ubuntu-latest`, checkout privé via `GALASS_TOKEN`)
++- `flutter-check.yml` — `flutter analyze` et `flutter test` d'une branche ou d'un SHA de `Galass_Rider` / `Galass_Driver` (Flutter `3.44.9`, `workflow_dispatch` uniquement)
+ - `deploy-staging-branch.yml` — deploy staging d'une branche/SHA backend
+ - `isa-human-tick.yml` — coche une claim `[scope:human]` d'une ISA Galass via `opencode/allowed-repos.sh`
+ - `shorebird-patch.yml` et `store-release.yml` — patch OTA et release store Rider/Driver, `workflow_dispatch` uniquement
+ 
+
+
+$ bash scripts/test_release_workflows_security.sh; echo "EXIT=$?"
+OK   .github/workflows/shorebird-patch.yml
+OK   .github/workflows/store-release.yml
+OK: 2 workflow(s) conformes (PyYAML=True)
+EXIT=0
+
+$ python3 -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1])); print("YAML OK:", sys.argv[1])' .github/workflows/flutter-check.yml; echo "EXIT=$?"; command -v actionlint || true; command -v gitleaks || true
+YAML OK: .github/workflows/flutter-check.yml
+EXIT=0
+/usr/local/bin/gitleaks
+
+$ gitleaks detect --no-git --source . -v 2>&1; echo "EXIT=$?"
+○
+    │╲
+    │ ○
+    ○ ░
+    ░    gitleaks
+
+6:07PM INF scanned ~77245 bytes (77.25 KB) in 174ms
+6:07PM INF no leaks found
+EXIT=0
+
+$ test ! -d docs && echo "no docs/ directory"; git add README.md && git commit -m "docs: describe flutter-check workflow in README" && git log -2 --oneline && git rev-parse HEAD && git status --short
+no docs/ directory
+[feat/flutter-check-ci 386d649] docs: describe flutter-check workflow in README
+ 1 file changed, 1 insertion(+)
+386d649 docs: describe flutter-check workflow in README
+cb49785 wip: add flutter analyze/test workflow
+386d649f9489a008dce7551852dad969c9863a39
+
+← Write /tmp/task_done.md
+Wrote file successfully.
+
+Terminé. `.github/workflows/flutter-check.yml` et la ligne README sont committés sur `feat/flutter-check-ci` (`cb49785`, `386d649`). Tests sécurité, gitleaks et YAML OK ; rapport dans `/tmp/task_done.md`.
