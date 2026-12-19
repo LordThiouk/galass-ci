@@ -1,0 +1,27 @@
+
+> build · deepseek-v4.1-flash-free
+
+→ Read /home/runner/work/_temp/oc/prompt.md
+
+$ pwd && ls -la && git rev-parse --show-toplevel 2>/dev/null && git branch --show-current && git rev-parse HEAD && git log -3 --oneline
+/home/runner/work/lifeos-ci/lifeos-ci/target
+total 44
+drwxr-xr-x 7 runner runner 4096 Dec 19 23:07 .
+drwxr-xr-x 5 runner runner 4096 Dec 19 23:07 ..
+drwxr-xr-x 7 runner runner 4096 Dec 19 23:08 .git
+drwxr-xr-x 3 runner runner 4096 Dec 19 23:07 .github
+-rw-r--r-- 1 runner runner 6960 Dec 19 23:07 CLEANUP.md
+-rw-r--r-- 1 runner runner 1061 Dec 19 23:07 README.md
+-rw-r--r-- 1 runner runner 3843 Dec 19 23:07 REVIEW-CLEAN.md
+drwxr-xr-x 2 runner runner 4096 Dec 19 23:07 opencode
+drwxr-xr-x 2 runner runner 4096 Dec 19 23:07 prompts
+drwxr-xr-x 2 runner runner 4096 Dec 19 23:07 scripts
+/home/runner/work/lifeos-ci/lifeos-ci/target
+fix/shorebird-patch-outputs-20261219
+d84c0ac9be2d7331b976fe2f6d59bb235c200502
+d84c0ac ci: flutter analyze --no-fatal-infos --no-fatal-warnings dans flutter-check (#29)
+69de018 lifeos-ci task flutter-check-galass-ci (feat/flutter-check-ci) (#28)
+f52e98a Merge pull request #27 from LordThiouk/feat/activate-shorebird-fastlane-workflows
+
+→ Read .github/workflows/shorebird-patch.yml
+→ Read .github/workflows/store-release.yml
