@@ -81,7 +81,7 @@ Dans `Settings → Environments` du dépôt `galass-ci` :
 
 Inputs : `app` (`rider`/`driver`), `platform` (`android`/`ios`/`both`), `ref` (branche/tag de l'app, défaut `main`), `release_version` (ex. `1.1.3+113`), `track` (`stable`/`staging`).
 
-- `patch-android` : `shorebird patch --platforms=android` (Flutter `3.44.8`, aligné sur les releases actuelles).
+- `patch-android` : `shorebird patch --platforms=android` (Flutter `3.44.9`, aligné sur les releases actuelles).
 - `patch-ios` : `shorebird patch --platforms=ios --no-codesign`, sans certificat Apple.
 - `platform=both` lance les deux jobs après le job `validate`.
 
@@ -125,7 +125,7 @@ Le job iOS fait de même avec la clé API ASC (`.p8` dans `$RUNNER_TEMP`), un ke
 4. Comparer les artefacts, numéros de build et métadonnées avec le dernier run Codemagic.
 5. Seulement après une release store complète au vert sur GitHub Actions, désactiver les workflows Codemagic.
 
-Rappel Flutter : les releases actuelles sont compilées en Flutter `3.44.8` ; un patch iOS sur ces releases risque un crash connu. Le patch iOS devient sûr après une release store compilée en Flutter `3.44.9` (révision `0cae2fc0a4`). Les workflows de release forcent `SHOREBIRD_FLUTTER_VERSION=3.44.9`. Ne pas utiliser d'autre version de Flutter que celles validées (`3.44.8` pour patcher les releases actuelles, `3.44.9` pour les nouvelles releases). Le projet n'a pas de flavors Flutter : ne passer ni option de flavor ni point d'entrée alternatif (les clés `flavors` de `shorebird.yaml` restent verrouillées par `test/shorebird_config_test.dart`).
+Rappel Flutter : les releases et les patchs utilisent Flutter `3.44.9` (révision `0cae2fc0a4`). Le passage à `3.44.9` évite le crash iOS connu sur les versions `< 3.44.9`. Les workflows de patch et de release forcent `SHOREBIRD_FLUTTER_VERSION=3.44.9`. Ne pas utiliser d'autre version de Flutter que celles validées (`3.44.9`). Le projet n'a pas de flavors Flutter : ne passer ni option de flavor ni point d'entrée alternatif (les clés `flavors` de `shorebird.yaml` restent verrouillées par `test/shorebird_config_test.dart`).
 
 ## 7. Historique
 

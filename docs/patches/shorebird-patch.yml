@@ -129,7 +129,7 @@ jobs:
       - name: Setup Shorebird and Flutter
         uses: shorebirdtech/setup-shorebird@v1
         with:
-          flutter-version: '3.44.8'
+          flutter-version: '3.44.9'
 
       - name: Apply Shorebird Android patch
         working-directory: app
@@ -137,7 +137,7 @@ jobs:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
           TRACK: ${{ needs.validate.outputs.track }}
-          SHOREBIRD_FLUTTER_VERSION: '3.44.8'
+          SHOREBIRD_FLUTTER_VERSION: '3.44.9'
         run: |
           set -euo pipefail
           umask 077
@@ -174,7 +174,7 @@ jobs:
       - name: Setup Shorebird and Flutter
         uses: shorebirdtech/setup-shorebird@v1
         with:
-          flutter-version: '3.44.8'
+          flutter-version: '3.44.9'
 
       - name: Apply Shorebird iOS patch
         working-directory: app
@@ -182,7 +182,7 @@ jobs:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
           TRACK: ${{ needs.validate.outputs.track }}
-          SHOREBIRD_FLUTTER_VERSION: '3.44.8'
+          SHOREBIRD_FLUTTER_VERSION: '3.44.9'
         run: |
           set -euo pipefail
           umask 077
