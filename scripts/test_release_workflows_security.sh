@@ -4,25 +4,21 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-files=()
-shopt -s nullglob
-for f in "$ROOT"/docs/patches/*.yml; do
-  files+=("$f")
-done
-shopt -u nullglob
-
-for extra in \
-  "$ROOT/.github/workflows/shorebird-patch.yml" \
-  "$ROOT/.github/workflows/store-release.yml"; do
-  if [ -f "$extra" ]; then
-    files+=("$extra")
-  fi
-done
-
-if [ "${#files[@]}" -eq 0 ]; then
-  echo "FAIL: aucun workflow trouvé dans docs/patches/*.yml" >&2
+if [ -d "$ROOT/docs" ]; then
+  echo "FAIL: dossier docs/ présent sur le dépôt public" >&2
   exit 1
 fi
+
+files=()
+for f in \
+  "$ROOT/.github/workflows/shorebird-patch.yml" \
+  "$ROOT/.github/workflows/store-release.yml"; do
+  if [ ! -f "$f" ]; then
+    echo "FAIL: workflow manquant: $f" >&2
+    exit 1
+  fi
+  files+=("$f")
+done
 
 python3 - "$ROOT" "${files[@]}" <<'PY'
 import base64
