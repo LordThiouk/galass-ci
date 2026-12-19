@@ -2,3 +2,494 @@
 > build · deepseek-v4.1-flash-free
 
 → Read /home/runner/work/_temp/oc/prompt.md
+
+$ ls -la /home/runner/work/_temp/oc/ 2>/dev/null; ls -la /home/runner/work/ 2>/dev/null
+total 20
+drwxr-xr-x 2 runner runner 4096 Dec 19 00:35 .
+drwxr-xr-x 9 runner runner 4096 Dec 19 00:35 ..
+-rw-r--r-- 1 runner runner  568 Dec 19 00:35 opencode.json
+-rw-r--r-- 1 runner runner  100 Dec 19 00:35 opencode.log
+-rw-r--r-- 1 runner runner 3499 Dec 19 00:35 prompt.md
+total 24
+drwxr-xr-x  6 runner runner 4096 Dec 19 00:34 .
+drwxr-x--- 15 runner runner 4096 Dec 19 00:35 ..
+drwxr-xr-x  3 runner runner 4096 Dec 19 00:34 _PipelineMapping
+drwxr-xr-x  5 runner runner 4096 Dec 19 00:34 _actions
+drwxr-xr-x  9 runner runner 4096 Dec 19 00:35 _temp
+drwxr-xr-x  3 runner runner 4096 Dec 19 00:34 lifeos-ci
+
+$ pwd && ls -la && git status --porcelain && git branch --show-current && git log --oneline -3
+/home/runner/work/lifeos-ci/lifeos-ci/target
+total 48
+drwxr-xr-x 8 runner runner 4096 Dec 19 00:34 .
+drwxr-xr-x 5 runner runner 4096 Dec 19 00:34 ..
+drwxr-xr-x 7 runner runner 4096 Dec 19 00:35 .git
+drwxr-xr-x 3 runner runner 4096 Dec 19 00:34 .github
+-rw-r--r-- 1 runner runner 6960 Dec 19 00:34 CLEANUP.md
+-rw-r--r-- 1 runner runner  973 Dec 19 00:34 README.md
+-rw-r--r-- 1 runner runner 3843 Dec 19 00:34 REVIEW-CLEAN.md
+drwxr-xr-x 3 runner runner 4096 Dec 19 00:34 docs
+drwxr-xr-x 2 runner runner 4096 Dec 19 00:34 opencode
+drwxr-xr-x 2 runner runner 4096 Dec 19 00:34 prompts
+drwxr-xr-x 2 runner runner 4096 Dec 19 00:34 scripts
+feat/shorebird-fastlane-workflows
+6fc302a wip: test securite workflows et suivi
+75e2059 wip: doc shorerebird fastlane ci et readme
+0ebd028 wip: workflows shorebird patch et store release
+
+→ Read docs/patches/shorebird-patch.yml
+
+$ grep -n -E '3\.44\.8|3\.50\.1|3\.44\.9' /home/runner/work/lifeos-ci/lifeos-ci/target/docs/patches/shorebird-patch.yml /home/runner/work/lifeos-ci/lifeos-ci/target/docs/SHOREBIRD_FASTLANE_CI.md /home/runner/work/lifeos-ci/lifeos-ci/target/README.md
+/home/runner/work/lifeos-ci/lifeos-ci/target/docs/patches/shorebird-patch.yml:132:          flutter-version: '3.44.8'
+/home/runner/work/lifeos-ci/lifeos-ci/target/docs/patches/shorebird-patch.yml:140:          SHOREBIRD_FLUTTER_VERSION: '3.44.8'
+/home/runner/work/lifeos-ci/lifeos-ci/target/docs/patches/shorebird-patch.yml:177:          flutter-version: '3.44.8'
+/home/runner/work/lifeos-ci/lifeos-ci/target/docs/patches/shorebird-patch.yml:185:          SHOREBIRD_FLUTTER_VERSION: '3.44.8'
+/home/runner/work/lifeos-ci/lifeos-ci/target/docs/SHOREBIRD_FASTLANE_CI.md:6:- `docs/patches/store-release.yml` → release store Android/iOS via Fastlane en mode Shorebird (`USE_SHOREBIRD=1`, Flutter `3.44.9`).
+/home/runner/work/lifeos-ci/lifeos-ci/target/docs/SHOREBIRD_FASTLANE_CI.md:84:- `patch-android` : `shorebird patch --platforms=android` (Flutter `3.44.8`, aligné sur les releases actuelles).
+/home/runner/work/lifeos-ci/lifeos-ci/target/docs/SHOREBIRD_FASTLANE_CI.md:105:Le job Android installe Shorebird/Flutter `3.44.9`, Ruby et les dépendances Bundler, décode le keystore et le JSON Play dans `$RUNNER_TEMP`, exporte les variables du keystore choisies selon `app`, positionne `USE_SHOREBIRD=1` et `SHOREBIRD_FLUTTER_VERSION=3.44.9`, puis exécute la lane.
+/home/runner/work/lifeos-ci/lifeos-ci/target/docs/SHOREBIRD_FASTLANE_CI.md:128:Rappel Flutter : les releases actuelles sont compilées en Flutter `3.44.8` ; un patch iOS sur ces releases risque un crash connu. Le patch iOS devient sûr après une release store compilée en Flutter `3.44.9` (révision `0cae2fc0a4`). Les workflows de release forcent `SHOREBIRD_FLUTTER_VERSION=3.44.9`. Ne pas utiliser d'autre version de Flutter que celles validées (`3.44.8` pour patcher les releases actuelles, `3.44.9` pour les nouvelles releases). Le projet n'a pas de flavors Flutter : ne passer ni option de flavor ni point d'entrée alternatif (les clés `flavors` de `shorebird.yaml` restent verrouillées par `test/shorebird_config_test.dart`).
+
+→ Read docs/SHOREBIRD_FASTLANE_CI.md [offset=75, limit=60]
+
+$ cat /home/runner/work/lifeos-ci/lifeos-ci/target/scripts/test_release_workflows_security.sh
+#!/usr/bin/env bash
+# Vérifie les règles anti-fuite des workflows Shorebird/Fastlane.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+files=()
+shopt -s nullglob
+for f in "$ROOT"/docs/patches/*.yml; do
+  files+=("$f")
+done
+shopt -u nullglob
+
+for extra in \
+  "$ROOT/.github/workflows/shorebird-patch.yml" \
+  "$ROOT/.github/workflows/store-release.yml"; do
+  if [ -f "$extra" ]; then
+    files+=("$extra")
+  fi
+done
+
+if [ "${#files[@]}" -eq 0 ]; then
+  echo "FAIL: aucun workflow trouvé dans docs/patches/*.yml" >&2
+  exit 1
+fi
+
+python3 - "$ROOT" "${files[@]}" <<'PY'
+import base64
+import re
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+files = [Path(p) for p in sys.argv[2:]]
+
+try:
+    import yaml  # type: ignore
+    HAVE_YAML = True
+except Exception:
+    yaml = None
+    HAVE_YAML = False
+
+
+def rel(path):
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
+
+
+def kind_of(path, raw):
+    name = path.name
+    if "shorebird-patch" in name:
+        return "patch"
+    if "store-release" in name:
+        return "store"
+    if "fastlane" in raw or "USE_SHOREBIRD" in raw:
+        return "store"
+    if "--no-codesign" in raw or "shorebird patch" in raw:
+        return "patch"
+    return "unknown"
+
+
+def analyze_with_yaml(path, raw, doc):
+    errors = []
+    k = kind_of(path, raw)
+
+    if not isinstance(doc, dict):
+        return ["YAML racine invalide"]
+
+    def normalize_key(key):
+        if key is True:
+            return "on"
+        return str(key)
+
+    top_keys = {normalize_key(key) for key in doc.keys()}
+
+    # 1. Déclencheur unique workflow_dispatch
+    on_block = None
+    for key, value in doc.items():
+        if normalize_key(key) == "on":
+            on_block = value
+            break
+    if on_block is None:
+        errors.append("déclencheur 'on' absent")
+    else:
+        if isinstance(on_block, dict):
+            triggers = {normalize_key(key) for key in on_block.keys()}
+        elif isinstance(on_block, str):
+            triggers = {on_block}
+        elif isinstance(on_block, list):
+            triggers = {str(item) for item in on_block}
+        else:
+            triggers = set()
+        if triggers != {"workflow_dispatch"}:
+            errors.append(f"déclencheurs autorisés uniquement workflow_dispatch, trouvé: {sorted(triggers)}")
+    for forbidden in ("pull_request", "pull_request_target", "push", "schedule", "workflow_call"):
+        if forbidden in top_keys:
+            errors.append(f"déclencheur interdit présent: {forbidden}")
+
+    # 2. permissions: contents: read au niveau workflow
+    perms = doc.get("permissions")
+    if not (isinstance(perms, dict) and perms == {"contents": "read"}):
+        errors.append(f"permissions doit valoir contents: read, trouvé: {perms!r}")
+
+    # 3. environment sur chaque job utilisant un secret
+    jobs = doc.get("jobs")
+    if not isinstance(jobs, dict) or not jobs:
+        errors.append("aucun job trouvé")
+        jobs = {}
+    expected_env = "production-patch" if k == "patch" else "production-release" if k == "store" else None
+    if expected_env:
+        found_env = False
+        for job_name, job in jobs.items():
+            if not isinstance(job, dict):
+                continue
+            dumped = yaml.safe_dump(job, sort_keys=True)
+            env_value = job.get("environment")
+            if isinstance(env_value, dict):
+                env_value = env_value.get("name")
+            if env_value == expected_env:
+                found_env = True
+            if "secrets." in dumped and env_value != expected_env:
+                errors.append(f"job {job_name} utilise un secret sans environment: {expected_env}")
+        if not found_env:
+            errors.append(f"environment {expected_env} absent")
+
+    # 4. inputs stricts
+    wd = None
+    if isinstance(on_block, dict):
+        wd = on_block.get("workflow_dispatch")
+    if not isinstance(wd, dict) or not isinstance(wd.get("inputs"), dict):
+        errors.append("inputs workflow_dispatch absents")
+    else:
+        inputs = wd["inputs"]
+        for name in ("app", "platform", "track"):
+            cfg = inputs.get(name)
+            if not isinstance(cfg, dict):
+                errors.append(f"input {name} absent")
+            elif cfg.get("type") != "choice":
+                errors.append(f"input {name} doit être de type choice")
+        app_cfg = inputs.get("app") or {}
+        if app_cfg.get("options") and set(app_cfg.get("options")) != {"rider", "driver"}:
+            errors.append("options de app invalides")
+        platform_cfg = inputs.get("platform") or {}
+        if platform_cfg.get("options") and set(platform_cfg.get("options")) != {"android", "ios", "both"}:
+            errors.append("options de platform invalides")
+        track_cfg = inputs.get("track") or {}
+        track_opts = set(track_cfg.get("options") or [])
+        if k == "patch" and track_opts != {"stable", "staging"}:
+            errors.append("options de track invalides pour patch")
+        if k == "store" and track_opts != {"internal", "alpha", "beta", "release"}:
+            errors.append("options de track invalides pour store")
+        if k == "patch" and "release_version" not in inputs:
+            errors.append("input release_version absent")
+
+    # 4b. validation regex de ref dans le job validate
+    validate_job = jobs.get("validate")
+    if not isinstance(validate_job, dict):
+        errors.append("job validate absent")
+    else:
+        validate_runs = []
+        for step in validate_job.get("steps") or []:
+            if isinstance(step, dict) and isinstance(step.get("run"), str):
+                validate_runs.append(step["run"])
+        validate_text = "\n".join(validate_runs)
+        if "A-Za-z0-9._/+-" not in validate_text or ".." not in validate_text:
+            errors.append("validation regex de ref absente du job validate")
+
+    # 4c/5/6/7/8. Parcours des steps
+    checkout_count = 0
+    for job_name, job in jobs.items():
+        if not isinstance(job, dict):
+            continue
+        steps = job.get("steps")
+        if not isinstance(steps, list):
+            errors.append(f"job {job_name} sans steps")
+            continue
+        has_cleanup = False
+        for step in steps:
+            if not isinstance(step, dict):
+                continue
+            if isinstance(step.get("if"), str) and "always()" in step.get("if"):
+                has_cleanup = True
+            run_text = step.get("run")
+            if isinstance(run_text, str):
+                if re.search(r"\$\{\{\s*inputs\.", run_text) or re.search(r"\$\{\{\s*github\.event\.inputs\.", run_text):
+                    errors.append(f"interpolation directe d'input dans run (job {job_name})")
+                if re.search(r"(?m)^\s*set\s+-[A-Za-z]*x[A-Za-z]*\b", run_text):
+                    errors.append(f"set -x interdit (job {job_name})")
+                if re.search(r"\bprintenv\b", run_text):
+                    errors.append(f"printenv interdit (job {job_name})")
+            uses = step.get("uses")
+            if isinstance(uses, str) and uses.startswith("actions/checkout@"):
+                checkout_count += 1
+                with_block = step.get("with") or {}
+                pc = with_block.get("persist-credentials") if isinstance(with_block, dict) else None
+                if str(pc).lower() != "false":
+                    errors.append(f"checkout sans persist-credentials: false (job {job_name})")
+        if not has_cleanup:
+            errors.append(f"étape de nettoyage if: always() absente du job {job_name}")
+    if checkout_count == 0:
+        errors.append("aucun checkout actions/checkout trouvé")
+
+    # 6. Absence de set -x / printenv dans tout le fichier
+    if re.search(r"\bprintenv\b", raw):
+        errors.append("printenv présent dans le fichier")
+    if re.search(r"(?m)^\s*set\s+-[A-Za-z]*x[A-Za-z]*\b", raw):
+        errors.append("set -x présent dans le fichier")
+
+    # 8. Actions tierces autorisées
+    for match in re.finditer(r"(?m)^\s*uses:\s*([^#\s]+)", raw):
+        action = match.group(1).rstrip()
+        if action.startswith("./"):
+            continue
+        allowed = (
+            action.startswith("actions/checkout@")
+            or action.startswith("shorebirdtech/setup-shorebird@")
+            or action.startswith("ruby/setup-ruby@")
+        )
+        if not allowed:
+            errors.append(f"action non autorisée: {action}")
+
+    # Spécifique patch
+    if k == "patch":
+        if "--no-codesign" not in raw:
+            errors.append("--no-codesign absent du patch iOS")
+        if "--platforms=ios" not in raw:
+            errors.append("--platforms=ios absent du patch iOS")
+        if "--platforms=android" not in raw:
+            errors.append("--platforms=android absent du patch Android")
+
+    # Spécifique store
+    if k == "store":
+        if "USE_SHOREBIRD" not in raw:
+            errors.append("USE_SHOREBIRD absent de store-release")
+        if "3.44.9" not in raw:
+            errors.append("3.44.9 absent de store-release")
+        if "bundle exec fastlane android" not in raw or "bundle exec fastlane ios" not in raw:
+            errors.append("commandes fastlane android/ios absentes")
+
+    if "3.50.1" in raw:
+        errors.append("version interdite 3.50.1 présente")
+    if "--flavor" in raw:
+        errors.append("option interdite --flavor présente")
+
+    return errors
+
+
+def extract_run_blocks(raw):
+    lines = raw.splitlines()
+    blocks = []
+    i = 0
+    while i < len(lines):
+        m = re.match(r"^(\s*)(?:-\s+)?run:\s*(.*)$", lines[i])
+        if not m:
+            i += 1
+            continue
+        indent = len(m.group(1))
+        rest = m.group(2).strip()
+        if rest and rest not in ("|", ">", "|-", ">-"):
+            blocks.append(rest)
+            i += 1
+            continue
+        i += 1
+        block = []
+        while i < len(lines):
+            line = lines[i]
+            if line.strip() == "":
+                block.append("")
+                i += 1
+                continue
+            current_indent = len(line) - len(line.lstrip(" "))
+            if current_indent <= indent:
+                break
+            block.append(line)
+            i += 1
+        blocks.append("\n".join(block))
+    return blocks
+
+
+def analyze_text(path, raw):
+    errors = []
+    k = kind_of(path, raw)
+
+    if not re.search(r"(?m)^on:\s*$", raw):
+        errors.append("déclencheur 'on' absent")
+    if not re.search(r"(?m)^\s+workflow_dispatch:\s*$", raw):
+        errors.append("workflow_dispatch absent")
+    for forbidden in ("pull_request", "pull_request_target", "push", "schedule", "workflow_call"):
+        if re.search(r"(?m)^\s*" + forbidden + r"\s*:", raw):
+            errors.append(f"déclencheur interdit présent: {forbidden}")
+
+    if not re.search(r"(?m)^permissions:\s*$\n\s+contents:\s*read\s*$", raw):
+        errors.append("permissions doit valoir contents: read")
+    expected_env = "production-patch" if k == "patch" else "production-release" if k == "store" else None
+    if expected_env and not re.search(r"(?m)^\s+environment:\s*" + re.escape(expected_env) + r"\s*$", raw):
+        errors.append(f"environment {expected_env} absent")
+
+    for name in ("app", "platform", "track"):
+        pattern = r"(?ms)^      " + name + r":\n(?:(?!^      \S).)*?^\s+type:\s*choice\s*$"
+        if not re.search(pattern, raw):
+            errors.append(f"input {name} doit être de type choice")
+    if "A-Za-z0-9._/+-" not in raw or ".." not in raw:
+        errors.append("validation regex de ref absente")
+
+    for block in extract_run_blocks(raw):
+        if re.search(r"\$\{\{\s*inputs\.", block) or re.search(r"\$\{\{\s*github\.event\.inputs\.", block):
+            errors.append("interpolation directe d'input dans run")
+        if re.search(r"(?m)^\s*set\s+-[A-Za-z]*x[A-Za-z]*\b", block):
+            errors.append("set -x interdit")
+        if re.search(r"\bprintenv\b", block):
+            errors.append("printenv interdit")
+
+    checkouts = len(re.findall(r"(?m)^\s*uses:\s*actions/checkout@", raw))
+    persist_false = len(re.findall(r"(?m)^\s+persist-credentials:\s*false\s*$", raw))
+    if checkouts == 0:
+        errors.append("aucun checkout actions/checkout trouvé")
+    elif persist_false < checkouts:
+        errors.append("checkout sans persist-credentials: false")
+
+    if not re.search(r"(?m)^\s+if:\s*always\(\)", raw):
+        errors.append("étape de nettoyage if: always() absente")
+
+    if k == "patch":
+        if "--no-codesign" not in raw:
+            errors.append("--no-codesign absent du patch iOS")
+        if "--platforms=ios" not in raw:
+            errors.append("--platforms=ios absent du patch iOS")
+        if "--platforms=android" not in raw:
+            errors.append("--platforms=android absent du patch Android")
+    if k == "store":
+        if "USE_SHOREBIRD" not in raw:
+            errors.append("USE_SHOREBIRD absent de store-release")
+        if "3.44.9" not in raw:
+            errors.append("3.44.9 absent de store-release")
+        if "bundle exec fastlane android" not in raw or "bundle exec fastlane ios" not in raw:
+            errors.append("commandes fastlane android/ios absentes")
+
+    if "3.50.1" in raw:
+        errors.append("version interdite 3.50.1 présente")
+    if "--flavor" in raw:
+        errors.append("option interdite --flavor présente")
+
+    return errors
+
+
+total_errors = 0
+for path in files:
+    raw = path.read_text(encoding="utf-8")
+    if HAVE_YAML:
+        try:
+            doc = yaml.safe_load(raw)
+            errors = analyze_with_yaml(path, raw, doc)
+        except Exception as exc:
+            errors = [f"YAML invalide: {exc}"]
+    else:
+        errors = analyze_text(path, raw)
+
+    if errors:
+        total_errors += len(errors)
+        print(f"FAIL {rel(path)}")
+        for err in errors:
+            print(f"  - {err}")
+    else:
+        print(f"OK   {rel(path)}")
+
+if total_errors:
+    print(f"FAILED: {total_errors} règle(s) en échec")
+    sys.exit(1)
+print(f"OK: {len(files)} workflow(s) conformes (PyYAML={HAVE_YAML})")
+PY
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && sed -i "s/3\.44\.8/3.44.9/g" docs/patches/shorebird-patch.yml && grep -n -E '3\.44\.8|3\.50\.1|3\.44\.9' docs/patches/shorebird-patch.yml
+132:          flutter-version: '3.44.9'
+140:          SHOREBIRD_FLUTTER_VERSION: '3.44.9'
+177:          flutter-version: '3.44.9'
+185:          SHOREBIRD_FLUTTER_VERSION: '3.44.9'
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && sed -i "s/3\.44\.8/3.44.9/g" docs/SHOREBIRD_FASTLANE_CI.md && grep -n -E '3\.44\.8|3\.50\.1|3\.44\.9' docs/SHOREBIRD_FASTLANE_CI.md
+6:- `docs/patches/store-release.yml` → release store Android/iOS via Fastlane en mode Shorebird (`USE_SHOREBIRD=1`, Flutter `3.44.9`).
+84:- `patch-android` : `shorebird patch --platforms=android` (Flutter `3.44.9`, aligné sur les releases actuelles).
+105:Le job Android installe Shorebird/Flutter `3.44.9`, Ruby et les dépendances Bundler, décode le keystore et le JSON Play dans `$RUNNER_TEMP`, exporte les variables du keystore choisies selon `app`, positionne `USE_SHOREBIRD=1` et `SHOREBIRD_FLUTTER_VERSION=3.44.9`, puis exécute la lane.
+128:Rappel Flutter : les releases actuelles sont compilées en Flutter `3.44.9` ; un patch iOS sur ces releases risque un crash connu. Le patch iOS devient sûr après une release store compilée en Flutter `3.44.9` (révision `0cae2fc0a4`). Les workflows de release forcent `SHOREBIRD_FLUTTER_VERSION=3.44.9`. Ne pas utiliser d'autre version de Flutter que celles validées (`3.44.9` pour patcher les releases actuelles, `3.44.9` pour les nouvelles releases). Le projet n'a pas de flavors Flutter : ne passer ni option de flavor ni point d'entrée alternatif (les clés `flavors` de `shorebird.yaml` restent verrouillées par `test/shorebird_config_test.dart`).
+
+← Edit docs/SHOREBIRD_FASTLANE_CI.md
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/docs/SHOREBIRD_FASTLANE_CI.md
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/docs/SHOREBIRD_FASTLANE_CI.md
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/docs/SHOREBIRD_FASTLANE_CI.md
+@@ -124,9 +124,9 @@
+ 3. Lancer d'abord un patch de test ou une release Android `internal` depuis GitHub Actions, puis une release iOS `beta`.
+ 4. Comparer les artefacts, numéros de build et métadonnées avec le dernier run Codemagic.
+ 5. Seulement après une release store complète au vert sur GitHub Actions, désactiver les workflows Codemagic.
+ 
+-Rappel Flutter : les releases actuelles sont compilées en Flutter `3.44.9` ; un patch iOS sur ces releases risque un crash connu. Le patch iOS devient sûr après une release store compilée en Flutter `3.44.9` (révision `0cae2fc0a4`). Les workflows de release forcent `SHOREBIRD_FLUTTER_VERSION=3.44.9`. Ne pas utiliser d'autre version de Flutter que celles validées (`3.44.9` pour patcher les releases actuelles, `3.44.9` pour les nouvelles releases). Le projet n'a pas de flavors Flutter : ne passer ni option de flavor ni point d'entrée alternatif (les clés `flavors` de `shorebird.yaml` restent verrouillées par `test/shorebird_config_test.dart`).
++Rappel Flutter : les releases et les patchs utilisent Flutter `3.44.9` (révision `0cae2fc0a4`). Le passage à `3.44.9` évite le crash iOS connu sur les versions `< 3.44.9`. Les workflows de patch et de release forcent `SHOREBIRD_FLUTTER_VERSION=3.44.9`. Ne pas utiliser d'autre version de Flutter que celles validées (`3.44.9`). Le projet n'a pas de flavors Flutter : ne passer ni option de flavor ni point d'entrée alternatif (les clés `flavors` de `shorebird.yaml` restent verrouillées par `test/shorebird_config_test.dart`).
+ 
+ ## 7. Historique
+ 
+ - 2026-12-18 (PR à venir, branche `feat/shorebird-fastlane-workflows`) : ajout des workflows modèles `docs/patches/shorebird-patch.yml` (patch OTA Shorebird Android/iOS) et `docs/patches/store-release.yml` (release store Shorebird + Fastlane, remplacement de Codemagic), de la documentation secrets/Environments et du test de sécurité `scripts/test_release_workflows_security.sh`. Objectif : migrer les releases Rider/Driver vers GitHub Actions sans fuite de secret dans le dépôt public et sans coupure de service. Aucun lancement automatique, application dans `.github/workflows/` soumise à l'accord de Papa.
+
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && echo "=== grep ==="; grep -n -E '3\.44\.8|3\.50\.1' docs/patches/ docs/SHOREBIRD_FASTLANE_CI.md README.md; echo "grep_exit=$?"; echo "=== git diff --name-only ==="; git diff --name-only; echo "=== git status --porcelain ==="; git status --porcelain
+=== grep ===
+grep: docs/patches/: Is a directory
+grep_exit=2
+=== git diff --name-only ===
+docs/SHOREBIRD_FASTLANE_CI.md
+docs/patches/shorebird-patch.yml
+=== git status --porcelain ===
+ M docs/SHOREBIRD_FASTLANE_CI.md
+ M docs/patches/shorebird-patch.yml
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && echo "=== test_release_workflows_security.sh ==="; bash scripts/test_release_workflows_security.sh; echo "security_exit=$?"; echo "=== yaml check ==="; python3 -c "import yaml, glob; [yaml.safe_load(open(f)) for f in glob.glob('docs/patches/*.yml')]; print('YAML_OK')"; echo "yaml_exit=$?"
+=== test_release_workflows_security.sh ===
+OK   docs/patches/shorebird-patch.yml
+OK   docs/patches/store-release.yml
+OK: 2 workflow(s) conformes (PyYAML=True)
+security_exit=0
+=== yaml check ===
+YAML_OK
+yaml_exit=0
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && grep -rn -E '3\.44\.8|3\.50\.1' docs/patches/ docs/SHOREBIRD_FASTLANE_CI.md README.md; echo "grep_exit=$?"; git add docs/patches/shorebird-patch.yml docs/SHOREBIRD_FASTLANE_CI.md && git commit -m "fix: passer Flutter à 3.44.9 dans shorebird-patch et la doc" && git log --oneline -1 && git status --porcelain
+grep_exit=1
+[feat/shorebird-fastlane-workflows e8ac0a9] fix: passer Flutter à 3.44.9 dans shorebird-patch et la doc
+ 2 files changed, 6 insertions(+), 6 deletions(-)
+e8ac0a9 fix: passer Flutter à 3.44.9 dans shorebird-patch et la doc
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && git rev-parse HEAD && git status --porcelain
+e8ac0a93266616131d4f0bee4f1796b5ef374adf
+
+← Write /tmp/task_done.md
+Wrote file successfully.
+
+Terminé.
+
+- Commit `e8ac0a9` sur `feat/shorebird-fastlane-workflows` : `docs/patches/shorebird-patch.yml` (4× `3.44.8` → `3.44.9`) et `docs/SHOREBIRD_FASTLANE_CI.md` (+ mention crash iOS `< 3.44.9`).
+- Vérifs : grep sans correspondance, `test_release_workflows_security.sh` OK (2 workflows), `YAML_OK`, aucun changement sous `.github/workflows/`, arbre propre.
+- Résumé écrit dans `/tmp/task_done.md`.
