@@ -53,8 +53,16 @@ jobs:
     name: Validate inputs
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      app: ${{ steps.validate.outputs.app }}
+      platform: ${{ steps.validate.outputs.platform }}
+      ref: ${{ steps.validate.outputs.ref }}
+      release_version: ${{ steps.validate.outputs.release_version }}
+      track: ${{ steps.validate.outputs.track }}
+      repository: ${{ steps.validate.outputs.repository }}
     steps:
       - name: Validate workflow inputs
+        id: validate
         env:
           INPUT_APP: ${{ inputs.app }}
           INPUT_PLATFORM: ${{ inputs.platform }}
