@@ -138,7 +138,7 @@ jobs:
       - name: Setup Shorebird and Flutter
         uses: shorebirdtech/setup-shorebird@v1
         with:
-          flutter-version: '3.44.9'
+          flutter-version: latest
 
       - name: Accept Android SDK licenses
         run: |
@@ -245,7 +245,6 @@ jobs:
         env:
           BUNDLE_PATH: vendor/bundle
           USE_SHOREBIRD: '1'
-          SHOREBIRD_FLUTTER_VERSION: '3.44.9'
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           TRACK: ${{ needs.validate.outputs.track }}
         run: |
@@ -288,7 +287,7 @@ jobs:
       - name: Setup Shorebird and Flutter
         uses: shorebirdtech/setup-shorebird@v1
         with:
-          flutter-version: '3.44.9'
+          flutter-version: latest
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -365,7 +364,6 @@ jobs:
         env:
           BUNDLE_PATH: vendor/bundle
           USE_SHOREBIRD: '1'
-          SHOREBIRD_FLUTTER_VERSION: '3.44.9'
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
           MATCH_READONLY: '1'
