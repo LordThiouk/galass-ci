@@ -28,3 +28,763 @@ opencode
 prompts
 scripts
 
+→ Read README.md
+→ Read scripts/test_release_workflows_security.sh
+→ Read .github/workflows/shorebird-patch.yml
+→ Read .github/workflows/store-release.yml
+
+$ bash scripts/test_release_workflows_security.sh; echo "exit=$?"
+OK   .github/workflows/shorebird-patch.yml
+OK   .github/workflows/store-release.yml
+OK: 2 workflow(s) conformes (PyYAML=True)
+exit=0
+
+$ python3 - <<'PY'
+from pathlib import Path
+for name in [".github/workflows/store-release.yml", ".github/workflows/shorebird-patch.yml"]:
+    p = Path(name)
+    t = p.read_text()
+    t = t.replace("flutter-version: '3.44.9'", "flutter-version: latest")
+    t = t.replace("          SHOREBIRD_FLUTTER_VERSION: '3.44.9'\n", "")
+    p.write_text(t)
+PY
+grep -rn "3\.44\.9\|SHOREBIRD_FLUTTER_VERSION" .github/workflows/store-release.yml .github/workflows/shorebird-patch.yml || echo "VIDE"
+git diff --stat
+VIDE
+ .github/workflows/shorebird-patch.yml | 6 ++----
+ .github/workflows/store-release.yml   | 6 ++----
+ 2 files changed, 4 insertions(+), 8 deletions(-)
+
+$ git add .github/workflows/store-release.yml .github/workflows/shorebird-patch.yml && git commit -m "wip: unpin flutter" && git rev-parse HEAD
+[fix/release-both-patch-ios-unpin-flutter 0f523e2] wip: unpin flutter
+ 2 files changed, 4 insertions(+), 8 deletions(-)
+0f523e29118e5b1a6f3f38e9943f59cd0f36adfa
+
+$ python3 - <<'PY'
+from pathlib import Path
+p = Path(".github/workflows/store-release.yml")
+t = p.read_text()
+
+old_inputs = """      track:
+        description: Track de destination (Android internal/alpha, iOS beta/release)
+        required: true
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - release
+"""
+new_inputs = """      android_track:
+        description: Track Android de destination
+        required: false
+        default: internal
+        type: choice
+        options:
+          - internal
+          - alpha
+      ios_track:
+        description: Track iOS de destination
+        required: false
+        default: beta
+        type: choice
+        options:
+          - beta
+          - release
+"""
+assert old_inputs in t
+t = t.replace(old_inputs, new_inputs)
+
+t = t.replace("      track: ${{ steps.validate.outputs.track }}\n",
+              "      android_track: ${{ steps.validate.outputs.android_track }}\n      ios_track: ${{ steps.validate.outputs.ios_track }}\n")
+
+t = t.replace("          INPUT_TRACK: ${{ inputs.track }}\n",
+              "          INPUT_ANDROID_TRACK: ${{ inputs.android_track }}\n          INPUT_IOS_TRACK: ${{ inputs.ios_track }}\n")
+
+old_case = """          case "$INPUT_PLATFORM" in
+            android)
+              case "$INPUT_TRACK" in
+                internal|alpha) ;;
+                *) fail "Android track must be internal or alpha" ;;
+              esac
+              ;;
+            ios)
+              case "$INPUT_TRACK" in
+                beta|release) ;;
+                *) fail "iOS track must be beta or release" ;;
+              esac
+              ;;
+            both)
+              fail "platform=both requires two different tracks; dispatch one platform at a time"
+              ;;
+            *)
+              fail "platform"
+              ;;
+          esac
+"""
+new_case = """          case "$INPUT_PLATFORM" in
+            android)
+              case "$INPUT_ANDROID_TRACK" in
+                internal|alpha) ;;
+                *) fail "Android track must be internal or alpha" ;;
+              esac
+              ;;
+            ios)
+              case "$INPUT_IOS_TRACK" in
+                beta|release) ;;
+                *) fail "iOS track must be beta or release" ;;
+              esac
+              ;;
+            both)
+              case "$INPUT_ANDROID_TRACK" in
+                internal|alpha) ;;
+                *) fail "Android track must be internal or alpha" ;;
+              esac
+              case "$INPUT_IOS_TRACK" in
+                beta|release) ;;
+                *) fail "iOS track must be beta or release" ;;
+              esac
+              ;;
+            *)
+              fail "platform"
+              ;;
+          esac
+"""
+assert old_case in t
+t = t.replace(old_case, new_case)
+
+t = t.replace('            echo "track=$INPUT_TRACK"\n',
+              '            echo "android_track=$INPUT_ANDROID_TRACK"\n            echo "ios_track=$INPUT_IOS_TRACK"\n')
+
+t = t.replace("          TRACK: ${{ needs.validate.outputs.track }}\n          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}\n        run: |\n          set -euo pipefail\n          bundle exec fastlane android",
+              "          TRACK: ${{ needs.validate.outputs.android_track }}\n          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}\n        run: |\n          set -euo pipefail\n          bundle exec fastlane android")
+t = t.replace("          MATCH_READONLY: '1'\n          TRACK: ${{ needs.validate.outputs.track }}\n",
+              "          MATCH_READONLY: '1'\n          TRACK: ${{ needs.validate.outputs.ios_track }}\n")
+
+assert "needs.validate.outputs.track" not in t
+assert "inputs.track" not in t
+p.write_text(t)
+PY
+git diff .github/workflows/store-release.yml
+Traceback (most recent call last):
+  File "<stdin>", line 101, in <module>
+AssertionError
+
+$ python3 - <<'PY'
+from pathlib import Path
+p = Path(".github/workflows/store-release.yml")
+t = p.read_text()
+
+old_inputs = """      track:
+        description: Track de destination (Android internal/alpha, iOS beta/release)
+        required: true
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - release
+"""
+new_inputs = """      android_track:
+        description: Track Android de destination
+        required: false
+        default: internal
+        type: choice
+        options:
+          - internal
+          - alpha
+      ios_track:
+        description: Track iOS de destination
+        required: false
+        default: beta
+        type: choice
+        options:
+          - beta
+          - release
+"""
+assert old_inputs in t
+t = t.replace(old_inputs, new_inputs)
+
+t = t.replace("      track: ${{ steps.validate.outputs.track }}\n",
+              "      android_track: ${{ steps.validate.outputs.android_track }}\n      ios_track: ${{ steps.validate.outputs.ios_track }}\n")
+
+t = t.replace("          INPUT_TRACK: ${{ inputs.track }}\n",
+              "          INPUT_ANDROID_TRACK: ${{ inputs.android_track }}\n          INPUT_IOS_TRACK: ${{ inputs.ios_track }}\n")
+
+old_case = """          case "$INPUT_PLATFORM" in
+            android)
+              case "$INPUT_TRACK" in
+                internal|alpha) ;;
+                *) fail "Android track must be internal or alpha" ;;
+              esac
+              ;;
+            ios)
+              case "$INPUT_TRACK" in
+                beta|release) ;;
+                *) fail "iOS track must be beta or release" ;;
+              esac
+              ;;
+            both)
+              fail "platform=both requires two different tracks; dispatch one platform at a time"
+              ;;
+            *)
+              fail "platform"
+              ;;
+          esac
+"""
+new_case = """          case "$INPUT_PLATFORM" in
+            android)
+              case "$INPUT_ANDROID_TRACK" in
+                internal|alpha) ;;
+                *) fail "Android track must be internal or alpha" ;;
+              esac
+              ;;
+            ios)
+              case "$INPUT_IOS_TRACK" in
+                beta|release) ;;
+                *) fail "iOS track must be beta or release" ;;
+              esac
+              ;;
+            both)
+              case "$INPUT_ANDROID_TRACK" in
+                internal|alpha) ;;
+                *) fail "Android track must be internal or alpha" ;;
+              esac
+              case "$INPUT_IOS_TRACK" in
+                beta|release) ;;
+                *) fail "iOS track must be beta or release" ;;
+              esac
+              ;;
+            *)
+              fail "platform"
+              ;;
+          esac
+"""
+assert old_case in t
+t = t.replace(old_case, new_case)
+
+t = t.replace('            echo "track=$INPUT_TRACK"\n',
+              '            echo "android_track=$INPUT_ANDROID_TRACK"\n            echo "ios_track=$INPUT_IOS_TRACK"\n')
+
+# first occurrence (android)
+assert t.count("TRACK: ${{ needs.validate.outputs.track }}") == 2
+t = t.replace("TRACK: ${{ needs.validate.outputs.track }}", "TRACK: ${{ needs.validate.outputs.android_track }}", 1)
+t = t.replace("TRACK: ${{ needs.validate.outputs.track }}", "TRACK: ${{ needs.validate.outputs.ios_track }}", 1)
+
+assert "needs.validate.outputs.track" not in t
+assert "inputs.track" not in t
+p.write_text(t)
+PY
+git diff .github/workflows/store-release.yml
+diff --git a/.github/workflows/store-release.yml b/.github/workflows/store-release.yml
+index d4b4bd5..7b95f0f 100644
+--- a/.github/workflows/store-release.yml
++++ b/.github/workflows/store-release.yml
+@@ -28,13 +28,20 @@ on:
+         required: true
+         default: main
+         type: string
+-      track:
+-        description: Track de destination (Android internal/alpha, iOS beta/release)
+-        required: true
++      android_track:
++        description: Track Android de destination
++        required: false
++        default: internal
+         type: choice
+         options:
+           - internal
+           - alpha
++      ios_track:
++        description: Track iOS de destination
++        required: false
++        default: beta
++        type: choice
++        options:
+           - beta
+           - release
+ 
+@@ -54,7 +61,8 @@ jobs:
+       app: ${{ steps.validate.outputs.app }}
+       platform: ${{ steps.validate.outputs.platform }}
+       ref: ${{ steps.validate.outputs.ref }}
+-      track: ${{ steps.validate.outputs.track }}
++      android_track: ${{ steps.validate.outputs.android_track }}
++      ios_track: ${{ steps.validate.outputs.ios_track }}
+       repository: ${{ steps.validate.outputs.repository }}
+     steps:
+       - name: Validate workflow inputs
+@@ -63,7 +71,8 @@ jobs:
+           INPUT_APP: ${{ inputs.app }}
+           INPUT_PLATFORM: ${{ inputs.platform }}
+           INPUT_REF: ${{ inputs.ref }}
+-          INPUT_TRACK: ${{ inputs.track }}
++          INPUT_ANDROID_TRACK: ${{ inputs.android_track }}
++          INPUT_IOS_TRACK: ${{ inputs.ios_track }}
+         run: |
+           set -euo pipefail
+           fail() { echo "Invalid input: $*" >&2; exit 1; }
+@@ -76,19 +85,26 @@ jobs:
+ 
+           case "$INPUT_PLATFORM" in
+             android)
+-              case "$INPUT_TRACK" in
++              case "$INPUT_ANDROID_TRACK" in
+                 internal|alpha) ;;
+                 *) fail "Android track must be internal or alpha" ;;
+               esac
+               ;;
+             ios)
+-              case "$INPUT_TRACK" in
++              case "$INPUT_IOS_TRACK" in
+                 beta|release) ;;
+                 *) fail "iOS track must be beta or release" ;;
+               esac
+               ;;
+             both)
+-              fail "platform=both requires two different tracks; dispatch one platform at a time"
++              case "$INPUT_ANDROID_TRACK" in
++                internal|alpha) ;;
++                *) fail "Android track must be internal or alpha" ;;
++              esac
++              case "$INPUT_IOS_TRACK" in
++                beta|release) ;;
++                *) fail "iOS track must be beta or release" ;;
++              esac
+               ;;
+             *)
+               fail "platform"
+@@ -107,7 +123,8 @@ jobs:
+             echo "app=$INPUT_APP"
+             echo "platform=$INPUT_PLATFORM"
+             echo "ref=$INPUT_REF"
+-            echo "track=$INPUT_TRACK"
++            echo "android_track=$INPUT_ANDROID_TRACK"
++            echo "ios_track=$INPUT_IOS_TRACK"
+             echo "repository=$REPOSITORY"
+           } >> "$GITHUB_OUTPUT"
+ 
+@@ -246,7 +263,7 @@ jobs:
+           BUNDLE_PATH: vendor/bundle
+           USE_SHOREBIRD: '1'
+           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+-          TRACK: ${{ needs.validate.outputs.track }}
++          TRACK: ${{ needs.validate.outputs.android_track }}
+         run: |
+           set -euo pipefail
+           bundle exec fastlane android "$TRACK"
+@@ -367,7 +384,7 @@ jobs:
+           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+           MATCH_READONLY: '1'
+-          TRACK: ${{ needs.validate.outputs.track }}
++          TRACK: ${{ needs.validate.outputs.ios_track }}
+         run: |
+           set -euo pipefail
+           bundle exec fastlane ios "$TRACK"
+
+$ git add .github/workflows/store-release.yml && git commit -m "wip: release both" && git rev-parse HEAD
+[fix/release-both-patch-ios-unpin-flutter 475bdbe] wip: release both
+ 1 file changed, 28 insertions(+), 11 deletions(-)
+475bdbe0d4ec7bbe122c07d049a63bf1ce45032d
+
+$ python3 - <<'PY'
+from pathlib import Path
+p = Path(".github/workflows/shorebird-patch.yml")
+t = p.read_text()
+old = """      - name: Apply Shorebird iOS patch
+        working-directory: app
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+          TRACK: ${{ needs.validate.outputs.track }}
+        run: |
+          set -euo pipefail
+          umask 077
+          args=(patch --platforms=ios --no-codesign "--release-version=${RELEASE_VERSION}")
+          if [ "$TRACK" = "staging" ]; then
+            args+=(--staging)
+          fi
+          shorebird "${args[@]}"
+"""
+new = """      - name: Apply Shorebird iOS patch
+        working-directory: app
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+          TRACK: ${{ needs.validate.outputs.track }}
+          ALLOW_DIFFS: ${{ needs.validate.outputs.allow_diffs }}
+        run: |
+          set -euo pipefail
+          umask 077
+          args=(patch --platforms=ios --no-codesign "--release-version=${RELEASE_VERSION}")
+          if [ "$TRACK" = "staging" ]; then
+            args+=(--staging)
+          fi
+          if [ "$ALLOW_DIFFS" = "true" ]; then
+            args+=(--allow-native-diffs --allow-asset-diffs)
+          fi
+          shorebird "${args[@]}"
+"""
+assert old in t
+p.write_text(t.replace(old, new))
+PY
+git diff .github/workflows/shorebird-patch.yml && git add .github/workflows/shorebird-patch.yml && git commit -m "wip: patch-ios allow_diffs" && git rev-parse HEAD
+diff --git a/.github/workflows/shorebird-patch.yml b/.github/workflows/shorebird-patch.yml
+index 082374d..152743d 100644
+--- a/.github/workflows/shorebird-patch.yml
++++ b/.github/workflows/shorebird-patch.yml
+@@ -269,6 +269,7 @@ jobs:
+           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+           TRACK: ${{ needs.validate.outputs.track }}
++          ALLOW_DIFFS: ${{ needs.validate.outputs.allow_diffs }}
+         run: |
+           set -euo pipefail
+           umask 077
+@@ -276,6 +277,9 @@ jobs:
+           if [ "$TRACK" = "staging" ]; then
+             args+=(--staging)
+           fi
++          if [ "$ALLOW_DIFFS" = "true" ]; then
++            args+=(--allow-native-diffs --allow-asset-diffs)
++          fi
+           shorebird "${args[@]}"
+ 
+       - name: Cleanup temporary and sensitive files
+[fix/release-both-patch-ios-unpin-flutter 24ee4c1] wip: patch-ios allow_diffs
+ 1 file changed, 4 insertions(+)
+24ee4c164fb29f4c0faa8d7ee32e99136523daf0
+
+$ python3 - <<'PY'
+from pathlib import Path
+p = Path("scripts/test_release_workflows_security.sh")
+t = p.read_text()
+
+# --- YAML mode: inputs checks ---
+old = """        inputs = wd["inputs"]
+        for name in ("app", "platform", "track"):
+            cfg = inputs.get(name)
+            if not isinstance(cfg, dict):
+                errors.append(f"input {name} absent")
+            elif cfg.get("type") != "choice":
+                errors.append(f"input {name} doit être de type choice")
+        app_cfg = inputs.get("app") or {}
+        if app_cfg.get("options") and set(app_cfg.get("options")) != {"rider", "driver"}:
+            errors.append("options de app invalides")
+        platform_cfg = inputs.get("platform") or {}
+        if platform_cfg.get("options") and set(platform_cfg.get("options")) != {"android", "ios", "both"}:
+            errors.append("options de platform invalides")
+        track_cfg = inputs.get("track") or {}
+        track_opts = set(track_cfg.get("options") or [])
+        if k == "patch" and track_opts != {"stable", "staging"}:
+            errors.append("options de track invalides pour patch")
+        if k == "store" and track_opts != {"internal", "alpha", "beta", "release"}:
+            errors.append("options de track invalides pour store")
+        if k == "patch" and "release_version" not in inputs:
+            errors.append("input release_version absent")
+"""
+new = """        inputs = wd["inputs"]
+        if k == "patch":
+            choice_names = ("app", "platform", "track")
+        elif k == "store":
+            choice_names = ("app", "platform", "android_track", "ios_track")
+        else:
+            choice_names = ("app", "platform")
+        for name in choice_names:
+            cfg = inputs.get(name)
+            if not isinstance(cfg, dict):
+                errors.append(f"input {name} absent")
+            elif cfg.get("type") != "choice":
+                errors.append(f"input {name} doit être de type choice")
+        app_cfg = inputs.get("app") or {}
+        if app_cfg.get("options") and set(app_cfg.get("options")) != {"rider", "driver"}:
+            errors.append("options de app invalides")
+        platform_cfg = inputs.get("platform") or {}
+        if platform_cfg.get("options") and set(platform_cfg.get("options")) != {"android", "ios", "both"}:
+            errors.append("options de platform invalides")
+        if k == "patch":
+            track_cfg = inputs.get("track") or {}
+            if set(track_cfg.get("options") or []) != {"stable", "staging"}:
+                errors.append("options de track invalides pour patch")
+            if "release_version" not in inputs:
+                errors.append("input release_version absent")
+        if k == "store":
+            if "track" in inputs:
+                errors.append("input track ne doit plus exister dans store-release")
+            android_track_cfg = inputs.get("android_track") or {}
+            if set(android_track_cfg.get("options") or []) != {"internal", "alpha"}:
+                errors.append("options de android_track invalides pour store")
+            ios_track_cfg = inputs.get("ios_track") or {}
+            if set(ios_track_cfg.get("options") or []) != {"beta", "release"}:
+                errors.append("options de ios_track invalides pour store")
+"""
+assert old in t
+t = t.replace(old, new)
+
+# --- YAML mode: patch specifics add allow_diffs patch-ios check ---
+old = """    # Spécifique patch
+    if k == "patch":
+        if "--no-codesign" not in raw:
+            errors.append("--no-codesign absent du patch iOS")
+        if "--platforms=ios" not in raw:
+            errors.append("--platforms=ios absent du patch iOS")
+        if "--platforms=android" not in raw:
+            errors.append("--platforms=android absent du patch Android")
+"""
+new = """    # Spécifique patch
+    if k == "patch":
+        if "--no-codesign" not in raw:
+            errors.append("--no-codesign absent du patch iOS")
+        if "--platforms=ios" not in raw:
+            errors.append("--platforms=ios absent du patch iOS")
+        if "--platforms=android" not in raw:
+            errors.append("--platforms=android absent du patch Android")
+        ios_job = jobs.get("patch-ios")
+        if not isinstance(ios_job, dict):
+            errors.append("job patch-ios absent")
+        else:
+            ios_dump = yaml.safe_dump(ios_job, sort_keys=True)
+            if "ALLOW_DIFFS" not in ios_dump:
+                errors.append("ALLOW_DIFFS absent du job patch-ios")
+            if "--allow-native-diffs --allow-asset-diffs" not in ios_dump:
+                errors.append("--allow-native-diffs --allow-asset-diffs absent du job patch-ios")
+"""
+assert old in t
+t = t.replace(old, new)
+
+# --- YAML mode: store specifics + global unpin checks ---
+old = """    # Spécifique store
+    if k == "store":
+        if "USE_SHOREBIRD" not in raw:
+            errors.append("USE_SHOREBIRD absent de store-release")
+        if "3.44.9" not in raw:
+            errors.append("3.44.9 absent de store-release")
+        if "bundle exec fastlane android" not in raw or "bundle exec fastlane ios" not in raw:
+            errors.append("commandes fastlane android/ios absentes")
+
+    if "3.50.1" in raw:
+        errors.append("version interdite 3.50.1 présente")
+"""
+new = """    # Spécifique store
+    if k == "store":
+        if "USE_SHOREBIRD" not in raw:
+            errors.append("USE_SHOREBIRD absent de store-release")
+        if "bundle exec fastlane android" not in raw or "bundle exec fastlane ios" not in raw:
+            errors.append("commandes fastlane android/ios absentes")
+        if "requires two different tracks" in raw:
+            errors.append("platform=both encore rejeté dans store-release")
+        for name in ("android_track", "ios_track"):
+            if not re.search(r"(?m)^\\s+" + name + r":", raw):
+                errors.append(f"input {name} absent de store-release")
+
+    if "3.44.9" in raw:
+        errors.append("épinglement Flutter 3.44.9 présent")
+    if "SHOREBIRD_FLUTTER_VERSION" in raw:
+        errors.append("SHOREBIRD_FLUTTER_VERSION présent")
+
+    if "3.50.1" in raw:
+        errors.append("version interdite 3.50.1 présente")
+"""
+assert old in t
+t = t.replace(old, new)
+
+# --- text mode: inputs checks ---
+old = """    for name in ("app", "platform", "track"):
+        pattern = r"(?ms)^      " + name + r":\\n(?:(?!^      \\S).)*?^\\s+type:\\s*choice\\s*$"
+        if not re.search(pattern, raw):
+            errors.append(f"input {name} doit être de type choice")
+    if "A-Za-z0-9._/+-" not in raw or ".." not in raw:
+        errors.append("validation regex de ref absente")
+"""
+new = """    if k == "patch":
+        choice_names = ("app", "platform", "track")
+    elif k == "store":
+        choice_names = ("app", "platform", "android_track", "ios_track")
+    else:
+        choice_names = ("app", "platform")
+    for name in choice_names:
+        pattern = r"(?ms)^      " + name + r":\\n(?:(?!^      \\S).)*?^\\s+type:\\s*choice\\s*$"
+        if not re.search(pattern, raw):
+            errors.append(f"input {name} doit être de type choice")
+    if "A-Za-z0-9._/+-" not in raw or ".." not in raw:
+        errors.append("validation regex de ref absente")
+    if k == "store":
+        if re.search(r"(?m)^      track:\\s*$", raw):
+            errors.append("input track ne doit plus exister dans store-release")
+        if "requires two different tracks" in raw:
+            errors.append("platform=both encore rejeté dans store-release")
+        for platform_opt in ("android", "ios", "both"):
+            if not re.search(r"(?m)^          - " + platform_opt + r"\\s*$", raw):
+                errors.append(f"option de platform {platform_opt} absente")
+"""
+assert old in t
+t = t.replace(old, new)
+
+# --- text mode: patch allow_diffs patch-ios check ---
+old = """    if k == "patch":
+        if "--no-codesign" not in raw:
+            errors.append("--no-codesign absent du patch iOS")
+        if "--platforms=ios" not in raw:
+            errors.append("--platforms=ios absent du patch iOS")
+        if "--platforms=android" not in raw:
+            errors.append("--platforms=android absent du patch Android")
+    if k == "store":
+        if "USE_SHOREBIRD" not in raw:
+            errors.append("USE_SHOREBIRD absent de store-release")
+        if "3.44.9" not in raw:
+            errors.append("3.44.9 absent de store-release")
+        if "bundle exec fastlane android" not in raw or "bundle exec fastlane ios" not in raw:
+            errors.append("commandes fastlane android/ios absentes")
+
+    if "3.50.1" in raw:
+        errors.append("version interdite 3.50.1 présente")
+"""
+new = """    if k == "patch":
+        if "--no-codesign" not in raw:
+            errors.append("--no-codesign absent du patch iOS")
+        if "--platforms=ios" not in raw:
+            errors.append("--platforms=ios absent du patch iOS")
+        if "--platforms=android" not in raw:
+            errors.append("--platforms=android absent du patch Android")
+        m = re.search(r"(?ms)^  patch-ios:\\n(.*?)(?=^  \\S|\\Z)", raw)
+        if not m:
+            errors.append("job patch-ios absent")
+        else:
+            ios_block = m.group(1)
+            if "ALLOW_DIFFS" not in ios_block:
+                errors.append("ALLOW_DIFFS absent du job patch-ios")
+            if "--allow-native-diffs --allow-asset-diffs" not in ios_block:
+                errors.append("--allow-native-diffs --allow-asset-diffs absent du job patch-ios")
+    if k == "store":
+        if "USE_SHOREBIRD" not in raw:
+            errors.append("USE_SHOREBIRD absent de store-release")
+        if "bundle exec fastlane android" not in raw or "bundle exec fastlane ios" not in raw:
+            errors.append("commandes fastlane android/ios absentes")
+
+    if "3.44.9" in raw:
+        errors.append("épinglement Flutter 3.44.9 présent")
+    if "SHOREBIRD_FLUTTER_VERSION" in raw:
+        errors.append("SHOREBIRD_FLUTTER_VERSION présent")
+
+    if "3.50.1" in raw:
+        errors.append("version interdite 3.50.1 présente")
+"""
+assert old in t
+t = t.replace(old, new)
+
+p.write_text(t)
+PY
+bash scripts/test_release_workflows_security.sh; echo "exit=$?"
+FAIL .github/workflows/shorebird-patch.yml
+  - --allow-native-diffs --allow-asset-diffs absent du job patch-ios
+OK   .github/workflows/store-release.yml
+FAILED: 1 règle(s) en échec
+exit=1
+
+$ python3 - <<'PY'
+from pathlib import Path
+p = Path("scripts/test_release_workflows_security.sh")
+t = p.read_text()
+old = """        else:
+            ios_dump = yaml.safe_dump(ios_job, sort_keys=True)
+            if "ALLOW_DIFFS" not in ios_dump:
+                errors.append("ALLOW_DIFFS absent du job patch-ios")
+            if "--allow-native-diffs --allow-asset-diffs" not in ios_dump:
+                errors.append("--allow-native-diffs --allow-asset-diffs absent du job patch-ios")
+"""
+new = """        else:
+            ios_parts = []
+            for step in ios_job.get("steps") or []:
+                if not isinstance(step, dict):
+                    continue
+                if isinstance(step.get("run"), str):
+                    ios_parts.append(step["run"])
+                if isinstance(step.get("env"), dict):
+                    ios_parts.extend(f"{key}={value}" for key, value in step["env"].items())
+            ios_text = "\\n".join(ios_parts)
+            if "ALLOW_DIFFS" not in ios_text:
+                errors.append("ALLOW_DIFFS absent du job patch-ios")
+            if "--allow-native-diffs --allow-asset-diffs" not in ios_text:
+                errors.append("--allow-native-diffs --allow-asset-diffs absent du job patch-ios")
+"""
+assert old in t
+p.write_text(t.replace(old, new))
+PY
+bash scripts/test_release_workflows_security.sh; echo "exit=$?"
+OK   .github/workflows/shorebird-patch.yml
+OK   .github/workflows/store-release.yml
+OK: 2 workflow(s) conformes (PyYAML=True)
+exit=0
+
+$ mkdir -p /tmp/noyaml && printf 'raise ImportError("no yaml")\n' > /tmp/noyaml/yaml.py && PYTHONPATH=/tmp/noyaml bash scripts/test_release_workflows_security.sh; echo "exit=$?"
+OK   .github/workflows/shorebird-patch.yml
+OK   .github/workflows/store-release.yml
+OK: 2 workflow(s) conformes (PyYAML=False)
+exit=0
+
+$ git add scripts/test_release_workflows_security.sh && git commit -m "wip: tests workflows" && git rev-parse HEAD
+[fix/release-both-patch-ios-unpin-flutter a93b051] wip: tests workflows
+ 1 file changed, 78 insertions(+), 14 deletions(-)
+a93b051c848744b198c7fc8e0e5fef5e6122c2f5
+
+$ test ! -d docs && echo "no docs"; git status --short; git diff --stat main; grep -n "track\|3\.44\.9\|Shorebird" README.md
+no docs
+fatal: ambiguous argument 'main': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+6:- `flutter-check.yml` — `flutter analyze` et `flutter test` d'une branche ou d'un SHA de `Galass_Rider` / `Galass_Driver` (Flutter `3.44.9`, `workflow_dispatch` uniquement)
+
+$ git branch -a; git diff --stat 64862c87e7b25d6effdf6867d141e0100622696f..HEAD
+* fix/release-both-patch-ios-unpin-flutter
+  remotes/origin/clean/product-ci-2026-11-25
+  remotes/origin/cursor/deploy-staging-branch-e410
+  remotes/origin/cursor/phpunit-galass-ci-e410
+  remotes/origin/feat/extra-repos-e2e-2026-11-15
+  remotes/origin/feat/fullrun-autosave-wip-2026-11-16
+  remotes/origin/feat/fullrun-chain-secure-2026-11-22
+  remotes/origin/feat/fullrun-start-step-2026-11-17
+  remotes/origin/feat/fullrun-turn-end-resume-2026-11-16
+  remotes/origin/feat/multistop-e2e-2026-11-15
+  remotes/origin/fix/carry-merge-on-persist-2026-11-23
+  remotes/origin/fix/done-check-agent-name-2026-11-17
+  remotes/origin/fix/done-check-task-envelope-2026-11-22
+  remotes/origin/fix/done-check-verdict-cli
+  remotes/origin/fix/emu-e2e-ref
+  remotes/origin/fix/fullrun-checkpoint-watchdog-verdicts-2026-11-16
+  remotes/origin/fix/fullrun-verdict-rotation-2026-11-17
+  remotes/origin/fix/opencode-task-runner-temp
+  remotes/origin/fix/porte-carry-perime-2026-11-24
+  remotes/origin/fix/release-both-patch-ios-unpin-flutter
+  remotes/origin/fullrun-job-chain
+  remotes/origin/fullrun-logs/clean-docs-galass-ci-pr27-50423622632
+  remotes/origin/fullrun-logs/fix-galass-ci-pr26-v2-50419066169
+  remotes/origin/fullrun-logs/flutter-check-analyze-flags-50545518026
+  remotes/origin/fullrun-logs/flutter-check-galass-ci-50521107348
+  remotes/origin/fullrun-logs/galass-ci-android-sdk-licenses-50553720865
+  remotes/origin/fullrun-logs/galass-ci-shorebird-fastlane-workflows-50375414628
+  remotes/origin/fullrun-logs/galass-ci-shorebird-outputs-fix-50551707517
+  remotes/origin/fullrun-logs/galass-ci-shorebird-patch-keystore-allow-diffs-50574541372
+  remotes/origin/fullrun-logs/review-galass-ci-pr26-50378161452
+  remotes/origin/fullrun-logs/review-galass-ci-pr26-v3-50394936288
+  remotes/origin/main
+  remotes/origin/state/galass-2026-11-25
+ .github/workflows/shorebird-patch.yml      | 10 ++--
+ .github/workflows/store-release.yml        | 45 ++++++++++-----
+ scripts/test_release_workflows_security.sh | 92 +++++++++++++++++++++++++-----
+ 3 files changed, 114 insertions(+), 33 deletions(-)
+
+$ git commit --allow-empty -m "fix(ci): release platform=both, plus d'épinglement Flutter, allow_diffs sur patch-ios" && git log --oneline -6 && git status --short && git rev-parse HEAD
+[fix/release-both-patch-ios-unpin-flutter 8ffadb9] fix(ci): release platform=both, plus d'épinglement Flutter, allow_diffs sur patch-ios
+8ffadb9 fix(ci): release platform=both, plus d'épinglement Flutter, allow_diffs sur patch-ios
+a93b051 wip: tests workflows
+24ee4c1 wip: patch-ios allow_diffs
+475bdbe wip: release both
+0f523e2 wip: unpin flutter
+64862c8 ci: add Android keystore signing and allow_diffs option to shorebird-patch (#32)
+8ffadb95534a1a62166f895e0ae3bfa17144a76c
+
+← Write /tmp/task_done.md
+Wrote file successfully.
+
+Terminé. Branche `fix/release-both-patch-ios-unpin-flutter`, commits `0f523e2` → `8ffadb9`, tests PASS (PyYAML et repli texte), résumé dans `/tmp/task_done.md`.
