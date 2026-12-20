@@ -40,6 +40,11 @@ on:
         options:
           - stable
           - staging
+      allow_diffs:
+        description: Autoriser les diffs natifs et d'assets (Shorebird --allow-native-diffs --allow-asset-diffs)
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -59,6 +64,7 @@ jobs:
       ref: ${{ steps.validate.outputs.ref }}
       release_version: ${{ steps.validate.outputs.release_version }}
       track: ${{ steps.validate.outputs.track }}
+      allow_diffs: ${{ steps.validate.outputs.allow_diffs }}
       repository: ${{ steps.validate.outputs.repository }}
     steps:
       - name: Validate workflow inputs
@@ -69,6 +75,7 @@ jobs:
           INPUT_REF: ${{ inputs.ref }}
           INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
           INPUT_TRACK: ${{ inputs.track }}
+          INPUT_ALLOW_DIFFS: ${{ inputs.allow_diffs }}
         run: |
           set -euo pipefail
           fail() { echo "Invalid input: $*" >&2; exit 1; }
@@ -89,6 +96,12 @@ jobs:
             *) fail "track" ;;
           esac
 
+          case "$INPUT_ALLOW_DIFFS" in
+            true|false) ;;
+            "") INPUT_ALLOW_DIFFS=false ;;
+            *) fail "allow_diffs" ;;
+          esac
+
           [ -n "$INPUT_REF" ] || fail "ref is empty"
           [ "${#INPUT_REF}" -le 255 ] || fail "ref is too long"
           [[ "$INPUT_REF" =~ ^[A-Za-z0-9._/+-]+$ ]] || fail "ref contains forbidden characters"
@@ -107,6 +120,7 @@ jobs:
             echo "ref=$INPUT_REF"
             echo "release_version=$INPUT_RELEASE_VERSION"
             echo "track=$INPUT_TRACK"
+            echo "allow_diffs=$INPUT_ALLOW_DIFFS"
             echo "repository=$REPOSITORY"
           } >> "$GITHUB_OUTPUT"
 
@@ -158,12 +172,56 @@ jobs:
           [ -d "$sdk_root/licenses" ] && [ -n "$(ls -A "$sdk_root/licenses")" ] || { echo "licenses dir vide" >&2; exit 1; }
           echo "Android SDK licenses accepted (sdk_root=$sdk_root)"
 
+      - name: Prepare Android release keystore
+        env:
+          APP: ${{ needs.validate.outputs.app }}
+          RIDER_KEYSTORE_B64: ${{ secrets.RIDER_KEYSTORE_BASE64 }}
+          RIDER_STORE_PASS: ${{ secrets.RIDER_KEYSTORE_PASSWORD }}
+          RIDER_KEY_PASS: ${{ secrets.RIDER_KEY_PASSWORD }}
+          RIDER_ALIAS: ${{ secrets.RIDER_KEY_ALIAS }}
+          DRIVER_KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          DRIVER_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          DRIVER_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+          DRIVER_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          case "$APP" in
+            rider)
+              KS_B64="$RIDER_KEYSTORE_B64"; STORE_PASS="$RIDER_STORE_PASS"; KEY_PASS="$RIDER_KEY_PASS"; ALIAS="$RIDER_ALIAS" ;;
+            driver)
+              KS_B64="$DRIVER_KEYSTORE_B64"; STORE_PASS="$DRIVER_STORE_PASS"; KEY_PASS="$DRIVER_KEY_PASS"; ALIAS="$DRIVER_ALIAS" ;;
+            *) echo "app invalide: $APP" >&2; exit 1 ;;
+          esac
+          : "${KS_B64:?missing keystore base64 secret}"
+          : "${STORE_PASS:?missing keystore password secret}"
+          : "${KEY_PASS:?missing key password secret}"
+          : "${ALIAS:?missing key alias secret}"
+          echo "::add-mask::${KS_B64}"
+          echo "::add-mask::${STORE_PASS}"
+          echo "::add-mask::${KEY_PASS}"
+          echo "::add-mask::${ALIAS}"
+          KS_FILE="$RUNNER_TEMP/galass-release.jks"
+          printf '%s' "$KS_B64" | base64 --decode > "$KS_FILE"
+          chmod 600 "$KS_FILE"
+          [ -s "$KS_FILE" ] || { echo "keystore décodé vide" >&2; exit 1; }
+          mkdir -p app/android
+          {
+            printf 'storePassword=%s\n' "$STORE_PASS"
+            printf 'keyPassword=%s\n' "$KEY_PASS"
+            printf 'keyAlias=%s\n' "$ALIAS"
+            printf 'storeFile=%s\n' "$KS_FILE"
+          } > app/android/key.properties
+          chmod 600 app/android/key.properties
+          echo "Android release keystore prepared for $APP"
+
       - name: Apply Shorebird Android patch
         working-directory: app
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
           TRACK: ${{ needs.validate.outputs.track }}
+          ALLOW_DIFFS: ${{ needs.validate.outputs.allow_diffs }}
           SHOREBIRD_FLUTTER_VERSION: '3.44.9'
         run: |
           set -euo pipefail
@@ -172,13 +230,16 @@ jobs:
           if [ "$TRACK" = "staging" ]; then
             args+=(--staging)
           fi
+          if [ "$ALLOW_DIFFS" = "true" ]; then
+            args+=(--allow-native-diffs --allow-asset-diffs)
+          fi
           shorebird "${args[@]}"
 
       - name: Cleanup temporary and sensitive files
         if: always()
         run: |
           set -euo pipefail
-          rm -f "$RUNNER_TEMP"/galass-* "$RUNNER_TEMP"/google-play-service-account.json "$RUNNER_TEMP"/AuthKey.p8 "$RUNNER_TEMP"/ExportOptions.plist || true
+          rm -f "$RUNNER_TEMP"/galass-* "$RUNNER_TEMP"/google-play-service-account.json "$RUNNER_TEMP"/AuthKey.p8 "$RUNNER_TEMP"/ExportOptions.plist app/android/key.properties "$RUNNER_TEMP/galass-release.jks" || true
 
   patch-ios:
     name: Patch iOS
