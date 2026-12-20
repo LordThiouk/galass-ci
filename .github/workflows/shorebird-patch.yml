@@ -269,12 +269,16 @@ jobs:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
           TRACK: ${{ needs.validate.outputs.track }}
+          ALLOW_DIFFS: ${{ needs.validate.outputs.allow_diffs }}
         run: |
           set -euo pipefail
           umask 077
           args=(patch --platforms=ios --no-codesign "--release-version=${RELEASE_VERSION}")
           if [ "$TRACK" = "staging" ]; then
             args+=(--staging)
+          fi
+          if [ "$ALLOW_DIFFS" = "true" ]; then
+            args+=(--allow-native-diffs --allow-asset-diffs)
           fi
           shorebird "${args[@]}"
 
