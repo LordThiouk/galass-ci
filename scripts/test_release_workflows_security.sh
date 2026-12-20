@@ -280,6 +280,16 @@ def analyze_with_yaml(path, raw, doc):
     if "--flavor" in raw:
         errors.append("option interdite --flavor présente")
 
+    # Anti-régression: double en-tête Authorization (Fastlane match)
+    for job_name, job in jobs.items():
+        if not isinstance(job, dict):
+            continue
+        job_dump = yaml.safe_dump(job, sort_keys=True)
+        if "MATCH_GIT_BASIC_AUTHORIZATION" in job_dump and "GIT_CONFIG_KEY_0" in job_dump and "extraheader" in job_dump:
+            errors.append(
+                f"double en-tête Authorization: MATCH_GIT_BASIC_AUTHORIZATION et GIT_CONFIG_KEY_0 extraheader exportés dans le job {job_name}"
+            )
+
     return errors
 
 
@@ -409,6 +419,13 @@ def analyze_text(path, raw):
         errors.append("version interdite 3.50.1 présente")
     if "--flavor" in raw:
         errors.append("option interdite --flavor présente")
+
+    # Anti-régression: double en-tête Authorization (Fastlane match)
+    jobs_match = re.search(r"(?ms)^jobs:\n(.*)", raw)
+    job_blocks = re.split(r"(?m)^  [A-Za-z0-9_-]+:\s*$", jobs_match.group(1)) if jobs_match else [raw]
+    for job_block in job_blocks:
+        if "MATCH_GIT_BASIC_AUTHORIZATION" in job_block and "GIT_CONFIG_KEY_0" in job_block and "extraheader" in job_block:
+            errors.append("double en-tête Authorization: MATCH_GIT_BASIC_AUTHORIZATION et GIT_CONFIG_KEY_0 extraheader exportés dans le même job")
 
     return errors
 
