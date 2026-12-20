@@ -318,6 +318,9 @@ jobs:
           if ! gem list -i cocoapods >/dev/null 2>&1; then
             gem install cocoapods --no-document
           fi
+          RUBY_BINDIR="$(ruby -e 'puts RbConfig::CONFIG["bindir"]')"
+          CLEAN_GEM_HOME="$(ruby -e 'puts Gem.dir')"
+          CLEAN_GEM_PATH="$(ruby -e 'puts Gem.path.join(File::PATH_SEPARATOR)')"
           REAL_POD="$(ruby -e 'puts File.join(Gem.bindir, "pod")')"
           if [ ! -x "$REAL_POD" ]; then
             REAL_POD="$(command -v pod || true)"
@@ -328,14 +331,17 @@ jobs:
           {
             echo '#!/usr/bin/env bash'
             echo 'set -euo pipefail'
-            echo 'unset RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION || true'
+            echo 'unset RUBYOPT RUBYLIB GEM_HOME GEM_PATH BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION BUNDLE_PATH BUNDLE_ORIG_PATH BUNDLE_ORIG_GEM_PATH BUNDLE_ORIG_MANPATH || true'
+            printf 'export GEM_HOME="%s"\n' "$CLEAN_GEM_HOME"
+            printf 'export GEM_PATH="%s"\n' "$CLEAN_GEM_PATH"
+            printf 'export PATH="%s:$PATH"\n' "$RUBY_BINDIR"
             printf 'exec "%s" "$@"\n' "$REAL_POD"
           } > "$COCOAPODS_BIN/pod"
           chmod +x "$COCOAPODS_BIN/pod"
           echo "$COCOAPODS_BIN" >> "$GITHUB_PATH"
           export PATH="$COCOAPODS_BIN:$PATH"
           pod --version
-          env RUBYOPT=-rbundler/setup pod --version
+          env RUBYOPT=-rbundler/setup RUBYLIB=/nonexistent GEM_HOME=/nonexistent GEM_PATH=/nonexistent pod --version
 
       - name: Prepare App Store Connect API key
         env:
@@ -410,6 +416,8 @@ jobs:
           TRACK: ${{ needs.validate.outputs.ios_track }}
         run: |
           set -euo pipefail
+          export PATH="$RUNNER_TEMP/cocoapods-bin:$PATH"
+          bundle exec sh -c 'which pod && pod --version'
           bundle exec fastlane ios "$TRACK"
 
       - name: Cleanup secrets and temporary keychain

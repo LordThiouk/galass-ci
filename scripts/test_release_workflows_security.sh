@@ -65,7 +65,15 @@ def check_ios_cocoapods(text, errors):
     unset_text = "\n".join(line for line in text.splitlines() if "unset " in line)
     missing = [
         var
-        for var in ("RUBYOPT", "BUNDLE_GEMFILE", "BUNDLE_BIN_PATH", "BUNDLER_SETUP")
+        for var in (
+            "RUBYOPT",
+            "RUBYLIB",
+            "GEM_HOME",
+            "GEM_PATH",
+            "BUNDLE_GEMFILE",
+            "BUNDLE_BIN_PATH",
+            "BUNDLER_SETUP",
+        )
         if var not in unset_text
     ]
     if missing:
@@ -74,6 +82,17 @@ def check_ios_cocoapods(text, errors):
             + ", ".join(missing)
             + ")"
         )
+    if "export GEM_HOME=" not in text:
+        errors.append("release-ios ne restaure pas GEM_HOME dans le wrapper pod")
+    if "export GEM_PATH=" not in text:
+        errors.append("release-ios ne restaure pas GEM_PATH dans le wrapper pod")
+    bundle_pod = re.search(r"bundle exec sh -c 'which pod && pod --version'", text)
+    if not bundle_pod:
+        errors.append("release-ios ne vérifie pas pod --version sous bundle exec avant fastlane")
+    else:
+        fastlane_pos = text.find("bundle exec fastlane ios")
+        if fastlane_pos != -1 and bundle_pod.start() > fastlane_pos:
+            errors.append("la vérification pod sous bundle exec doit précéder bundle exec fastlane")
 
 
 def analyze_with_yaml(path, raw, doc):
