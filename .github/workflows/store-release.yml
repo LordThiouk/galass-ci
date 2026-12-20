@@ -28,13 +28,20 @@ on:
         required: true
         default: main
         type: string
-      track:
-        description: Track de destination (Android internal/alpha, iOS beta/release)
-        required: true
+      android_track:
+        description: Track Android de destination
+        required: false
+        default: internal
         type: choice
         options:
           - internal
           - alpha
+      ios_track:
+        description: Track iOS de destination
+        required: false
+        default: beta
+        type: choice
+        options:
           - beta
           - release
 
@@ -54,7 +61,8 @@ jobs:
       app: ${{ steps.validate.outputs.app }}
       platform: ${{ steps.validate.outputs.platform }}
       ref: ${{ steps.validate.outputs.ref }}
-      track: ${{ steps.validate.outputs.track }}
+      android_track: ${{ steps.validate.outputs.android_track }}
+      ios_track: ${{ steps.validate.outputs.ios_track }}
       repository: ${{ steps.validate.outputs.repository }}
     steps:
       - name: Validate workflow inputs
@@ -63,7 +71,8 @@ jobs:
           INPUT_APP: ${{ inputs.app }}
           INPUT_PLATFORM: ${{ inputs.platform }}
           INPUT_REF: ${{ inputs.ref }}
-          INPUT_TRACK: ${{ inputs.track }}
+          INPUT_ANDROID_TRACK: ${{ inputs.android_track }}
+          INPUT_IOS_TRACK: ${{ inputs.ios_track }}
         run: |
           set -euo pipefail
           fail() { echo "Invalid input: $*" >&2; exit 1; }
@@ -76,19 +85,26 @@ jobs:
 
           case "$INPUT_PLATFORM" in
             android)
-              case "$INPUT_TRACK" in
+              case "$INPUT_ANDROID_TRACK" in
                 internal|alpha) ;;
                 *) fail "Android track must be internal or alpha" ;;
               esac
               ;;
             ios)
-              case "$INPUT_TRACK" in
+              case "$INPUT_IOS_TRACK" in
                 beta|release) ;;
                 *) fail "iOS track must be beta or release" ;;
               esac
               ;;
             both)
-              fail "platform=both requires two different tracks; dispatch one platform at a time"
+              case "$INPUT_ANDROID_TRACK" in
+                internal|alpha) ;;
+                *) fail "Android track must be internal or alpha" ;;
+              esac
+              case "$INPUT_IOS_TRACK" in
+                beta|release) ;;
+                *) fail "iOS track must be beta or release" ;;
+              esac
               ;;
             *)
               fail "platform"
@@ -107,7 +123,8 @@ jobs:
             echo "app=$INPUT_APP"
             echo "platform=$INPUT_PLATFORM"
             echo "ref=$INPUT_REF"
-            echo "track=$INPUT_TRACK"
+            echo "android_track=$INPUT_ANDROID_TRACK"
+            echo "ios_track=$INPUT_IOS_TRACK"
             echo "repository=$REPOSITORY"
           } >> "$GITHUB_OUTPUT"
 
@@ -246,7 +263,7 @@ jobs:
           BUNDLE_PATH: vendor/bundle
           USE_SHOREBIRD: '1'
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
-          TRACK: ${{ needs.validate.outputs.track }}
+          TRACK: ${{ needs.validate.outputs.android_track }}
         run: |
           set -euo pipefail
           bundle exec fastlane android "$TRACK"
@@ -367,7 +384,7 @@ jobs:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
           MATCH_READONLY: '1'
-          TRACK: ${{ needs.validate.outputs.track }}
+          TRACK: ${{ needs.validate.outputs.ios_track }}
         run: |
           set -euo pipefail
           bundle exec fastlane ios "$TRACK"
