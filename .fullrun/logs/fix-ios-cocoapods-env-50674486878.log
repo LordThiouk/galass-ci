@@ -52,3 +52,274 @@ drwxr-xr-x 7 runner runner  4096 Dec 20 20:14 ..
 → Read scripts/test_release_workflows_security.sh
 ✱ Grep "bundle exec fastlane|cocoapods-bin|pod --version|REAL_POD|COCOAPODS" in .github/workflows · 15 matches
 → Read .github/workflows/shorebird-patch.yml
+Contexte chargé. J'applique les corrections au workflow `store-release.yml`, puis je mets à jour le script de sécurité.
+
+← Edit .github/workflows/store-release.yml
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/.github/workflows/store-release.yml
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/.github/workflows/store-release.yml
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/.github/workflows/store-release.yml
+@@ -317,8 +317,11 @@
+     set -euo pipefail
+     if ! gem list -i cocoapods >/dev/null 2>&1; then
+       gem install cocoapods --no-document
+     fi
++    RUBY_BINDIR="$(ruby -e 'puts RbConfig::CONFIG["bindir"]')"
++    CLEAN_GEM_HOME="$(ruby -e 'puts Gem.dir')"
++    CLEAN_GEM_PATH="$(ruby -e 'puts Gem.path.join(File::PATH_SEPARATOR)')"
+     REAL_POD="$(ruby -e 'puts File.join(Gem.bindir, "pod")')"
+     if [ ! -x "$REAL_POD" ]; then
+       REAL_POD="$(command -v pod || true)"
+     fi
+@@ -327,16 +330,19 @@
+     mkdir -p "$COCOAPODS_BIN"
+     {
+       echo '#!/usr/bin/env bash'
+       echo 'set -euo pipefail'
+-      echo 'unset RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION || true'
++      echo 'unset RUBYOPT RUBYLIB GEM_HOME GEM_PATH BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION BUNDLE_PATH BUNDLE_ORIG_PATH BUNDLE_ORIG_GEM_PATH BUNDLE_ORIG_MANPATH || true'
++      printf 'export GEM_HOME="%s"\n' "$CLEAN_GEM_HOME"
++      printf 'export GEM_PATH="%s"\n' "$CLEAN_GEM_PATH"
++      printf 'export PATH="%s:$PATH"\n' "$RUBY_BINDIR"
+       printf 'exec "%s" "$@"\n' "$REAL_POD"
+     } > "$COCOAPODS_BIN/pod"
+     chmod +x "$COCOAPODS_BIN/pod"
+     echo "$COCOAPODS_BIN" >> "$GITHUB_PATH"
+     export PATH="$COCOAPODS_BIN:$PATH"
+     pod --version
+-    env RUBYOPT=-rbundler/setup pod --version
++    env RUBYOPT=-rbundler/setup RUBYLIB=/nonexistent GEM_HOME=/nonexistent GEM_PATH=/nonexistent pod --version
+ 
+ - name: Prepare App Store Connect API key
+   env:
+     ASC_P8_B64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+
+
+← Edit .github/workflows/store-release.yml
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/.github/workflows/store-release.yml
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/.github/workflows/store-release.yml
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/.github/workflows/store-release.yml
+@@ -415,8 +415,10 @@
+     MATCH_READONLY: '1'
+     TRACK: ${{ needs.validate.outputs.ios_track }}
+   run: |
+     set -euo pipefail
++    export PATH="$RUNNER_TEMP/cocoapods-bin:$PATH"
++    bundle exec sh -c 'which pod && pod --version'
+     bundle exec fastlane ios "$TRACK"
+ 
+ - name: Cleanup secrets and temporary keychain
+   if: always()
+
+
+← Edit scripts/test_release_workflows_security.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/scripts/test_release_workflows_security.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/scripts/test_release_workflows_security.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/scripts/test_release_workflows_security.sh
+@@ -64,17 +64,36 @@
+         errors.append("release-ios ne vérifie pas pod --version")
+     unset_text = "\n".join(line for line in text.splitlines() if "unset " in line)
+     missing = [
+         var
+-        for var in ("RUBYOPT", "BUNDLE_GEMFILE", "BUNDLE_BIN_PATH", "BUNDLER_SETUP")
++        for var in (
++            "RUBYOPT",
++            "RUBYLIB",
++            "GEM_HOME",
++            "GEM_PATH",
++            "BUNDLE_GEMFILE",
++            "BUNDLE_BIN_PATH",
++            "BUNDLER_SETUP",
++        )
+         if var not in unset_text
+     ]
+     if missing:
+         errors.append(
+             "release-ios ne nettoie pas l'environnement Bundler pour pod (manquant: "
+             + ", ".join(missing)
+             + ")"
+         )
++    if "export GEM_HOME=" not in text:
++        errors.append("release-ios ne restaure pas GEM_HOME dans le wrapper pod")
++    if "export GEM_PATH=" not in text:
++        errors.append("release-ios ne restaure pas GEM_PATH dans le wrapper pod")
++    bundle_pod = re.search(r"bundle exec sh -c 'which pod && pod --version'", text)
++    if not bundle_pod:
++        errors.append("release-ios ne vérifie pas pod --version sous bundle exec avant fastlane")
++    else:
++        fastlane_pos = text.find("bundle exec fastlane ios")
++        if fastlane_pos != -1 and bundle_pod.start() > fastlane_pos:
++            errors.append("la vérification pod sous bundle exec doit précéder bundle exec fastlane")
+ 
+ 
+ def analyze_with_yaml(path, raw, doc):
+     errors = []
+
+
+$ python3 -c 'import yaml; yaml.safe_load(open(".github/workflows/store-release.yml"))' && echo YAML_OK
+YAML_OK
+
+$ bash scripts/test_release_workflows_security.sh; echo "EXIT=$?"
+OK   .github/workflows/shorebird-patch.yml
+OK   .github/workflows/store-release.yml
+OK: 2 workflow(s) conformes (PyYAML=True)
+EXIT=0
+
+$ python3 - <<'PY'
+import subprocess, yaml
+doc = yaml.safe_load(open('.github/workflows/store-release.yml'))
+bad = 0
+for job in doc['jobs'].values():
+    for step in job.get('steps', []):
+        run = step.get('run')
+        if isinstance(run, str):
+            r = subprocess.run(['bash', '-n'], input=run, text=True, capture_output=True)
+            if r.returncode != 0:
+                bad += 1
+                print('SYNTAX FAIL:', step.get('name'), r.stderr)
+print('bash -n OK' if not bad else f'{bad} step(s) en échec')
+PY
+bash -n OK
+
+$ tmp="$(mktemp -d)"; mkdir -p "$tmp/bin" "$tmp/rubybin"; cat > "$tmp/bin/real-pod" <<'EOF'
+#!/usr/bin/env bash
+echo "version=1.16.2"
+echo "GEM_HOME=${GEM_HOME:-<unset>}"
+echo "GEM_PATH=${GEM_PATH:-<unset>}"
+echo "RUBYLIB=${RUBYLIB:-<unset>}"
+echo "RUBYOPT=${RUBYOPT:-<unset>}"
+echo "BUNDLE_GEMFILE=${BUNDLE_GEMFILE:-<unset>}"
+EOF
+chmod +x "$tmp/bin/real-pod"
+RUBY_BINDIR="$tmp/rubybin"; CLEAN_GEM_HOME="$tmp/clean-gems"; CLEAN_GEM_PATH="$tmp/clean-gems:$tmp/clean-gems2"; REAL_POD="$tmp/bin/real-pod"
+{
+  echo '#!/usr/bin/env bash'
+  echo 'set -euo pipefail'
+  echo 'unset RUBYOPT RUBYLIB GEM_HOME GEM_PATH BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION BUNDLE_PATH BUNDLE_ORIG_PATH BUNDLE_ORIG_GEM_PATH BUNDLE_ORIG_MANPATH || true'
+  printf 'export GEM_HOME="%s"\n' "$CLEAN_GEM_HOME"
+  printf 'export GEM_PATH="%s"\n' "$CLEAN_GEM_PATH"
+  printf 'export PATH="%s:$PATH"\n' "$RUBY_BINDIR"
+  printf 'exec "%s" "$@"\n' "$REAL_POD"
+} > "$tmp/pod"; chmod +x "$tmp/pod"
+env RUBYOPT=-rbundler/setup RUBYLIB=/nonexistent GEM_HOME=/nonexistent GEM_PATH=/nonexistent BUNDLE_GEMFILE=/nonexistent "$tmp/pod" --version; rm -rf "$tmp"
+version=1.16.2
+GEM_HOME=/home/runner/work/_temp/oc-agent/tmp.xxWpurOJye/clean-gems
+GEM_PATH=/home/runner/work/_temp/oc-agent/tmp.xxWpurOJye/clean-gems:/home/runner/work/_temp/oc-agent/tmp.xxWpurOJye/clean-gems2
+RUBYLIB=<unset>
+RUBYOPT=<unset>
+BUNDLE_GEMFILE=<unset>
+
+$ git status --short && git diff --stat && git diff
+M .github/workflows/store-release.yml
+ M scripts/test_release_workflows_security.sh
+ .github/workflows/store-release.yml        | 12 ++++++++++--
+ scripts/test_release_workflows_security.sh | 21 ++++++++++++++++++++-
+ 2 files changed, 30 insertions(+), 3 deletions(-)
+diff --git a/.github/workflows/store-release.yml b/.github/workflows/store-release.yml
+index ab582f2..4cc6f1e 100644
+--- a/.github/workflows/store-release.yml
++++ b/.github/workflows/store-release.yml
+@@ -318,6 +318,9 @@ jobs:
+           if ! gem list -i cocoapods >/dev/null 2>&1; then
+             gem install cocoapods --no-document
+           fi
++          RUBY_BINDIR="$(ruby -e 'puts RbConfig::CONFIG["bindir"]')"
++          CLEAN_GEM_HOME="$(ruby -e 'puts Gem.dir')"
++          CLEAN_GEM_PATH="$(ruby -e 'puts Gem.path.join(File::PATH_SEPARATOR)')"
+           REAL_POD="$(ruby -e 'puts File.join(Gem.bindir, "pod")')"
+           if [ ! -x "$REAL_POD" ]; then
+             REAL_POD="$(command -v pod || true)"
+@@ -328,14 +331,17 @@ jobs:
+           {
+             echo '#!/usr/bin/env bash'
+             echo 'set -euo pipefail'
+-            echo 'unset RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION || true'
++            echo 'unset RUBYOPT RUBYLIB GEM_HOME GEM_PATH BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION BUNDLE_PATH BUNDLE_ORIG_PATH BUNDLE_ORIG_GEM_PATH BUNDLE_ORIG_MANPATH || true'
++            printf 'export GEM_HOME="%s"\n' "$CLEAN_GEM_HOME"
++            printf 'export GEM_PATH="%s"\n' "$CLEAN_GEM_PATH"
++            printf 'export PATH="%s:$PATH"\n' "$RUBY_BINDIR"
+             printf 'exec "%s" "$@"\n' "$REAL_POD"
+           } > "$COCOAPODS_BIN/pod"
+           chmod +x "$COCOAPODS_BIN/pod"
+           echo "$COCOAPODS_BIN" >> "$GITHUB_PATH"
+           export PATH="$COCOAPODS_BIN:$PATH"
+           pod --version
+-          env RUBYOPT=-rbundler/setup pod --version
++          env RUBYOPT=-rbundler/setup RUBYLIB=/nonexistent GEM_HOME=/nonexistent GEM_PATH=/nonexistent pod --version
+ 
+       - name: Prepare App Store Connect API key
+         env:
+@@ -410,6 +416,8 @@ jobs:
+           TRACK: ${{ needs.validate.outputs.ios_track }}
+         run: |
+           set -euo pipefail
++          export PATH="$RUNNER_TEMP/cocoapods-bin:$PATH"
++          bundle exec sh -c 'which pod && pod --version'
+           bundle exec fastlane ios "$TRACK"
+ 
+       - name: Cleanup secrets and temporary keychain
+diff --git a/scripts/test_release_workflows_security.sh b/scripts/test_release_workflows_security.sh
+index 6e6f67e..2187232 100755
+--- a/scripts/test_release_workflows_security.sh
++++ b/scripts/test_release_workflows_security.sh
+@@ -65,7 +65,15 @@ def check_ios_cocoapods(text, errors):
+     unset_text = "\n".join(line for line in text.splitlines() if "unset " in line)
+     missing = [
+         var
+-        for var in ("RUBYOPT", "BUNDLE_GEMFILE", "BUNDLE_BIN_PATH", "BUNDLER_SETUP")
++        for var in (
++            "RUBYOPT",
++            "RUBYLIB",
++            "GEM_HOME",
++            "GEM_PATH",
++            "BUNDLE_GEMFILE",
++            "BUNDLE_BIN_PATH",
++            "BUNDLER_SETUP",
++        )
+         if var not in unset_text
+     ]
+     if missing:
+@@ -74,6 +82,17 @@ def check_ios_cocoapods(text, errors):
+             + ", ".join(missing)
+             + ")"
+         )
++    if "export GEM_HOME=" not in text:
++        errors.append("release-ios ne restaure pas GEM_HOME dans le wrapper pod")
++    if "export GEM_PATH=" not in text:
++        errors.append("release-ios ne restaure pas GEM_PATH dans le wrapper pod")
++    bundle_pod = re.search(r"bundle exec sh -c 'which pod && pod --version'", text)
++    if not bundle_pod:
++        errors.append("release-ios ne vérifie pas pod --version sous bundle exec avant fastlane")
++    else:
++        fastlane_pos = text.find("bundle exec fastlane ios")
++        if fastlane_pos != -1 and bundle_pod.start() > fastlane_pos:
++            errors.append("la vérification pod sous bundle exec doit précéder bundle exec fastlane")
+ 
+ 
+ def analyze_with_yaml(path, raw, doc):
+
+$ git add .github/workflows/store-release.yml scripts/test_release_workflows_security.sh && git commit -m "fix(ios): clean GEM_HOME, GEM_PATH, and RUBYLIB in pod wrapper" && git log --oneline -1 && git status --short
+[fix/ios-cocoapods-bundler-env 54879b9] fix(ios): clean GEM_HOME, GEM_PATH, and RUBYLIB in pod wrapper
+ 2 files changed, 30 insertions(+), 3 deletions(-)
+54879b9 fix(ios): clean GEM_HOME, GEM_PATH, and RUBYLIB in pod wrapper
+
+← Write /tmp/task_done.md
+Wrote file successfully.
+
+Tâche exécutée : commit `54879b9` sur `fix/ios-cocoapods-bundler-env` (pas de push, interdit par les règles).
+
+- `store-release.yml` : wrapper `pod` qui nettoie `GEM_HOME`/`GEM_PATH`/`RUBYLIB`/`BUNDLE_*`, restaure `GEM_HOME`, `GEM_PATH` et le PATH Ruby réel, vérifie `pod --version` en environnement pollué, et contrôle `pod --version` sous `bundle exec` avant Fastlane.
+- `test_release_workflows_security.sh` : contrôle ces nouvelles exigences.
+- Vérifié : script de sécurité OK (exit 0), YAML valide, `bash -n` OK, wrapper testé en simulation. Résumé écrit dans `/tmp/task_done.md`.
+Error: {
+  "name": "UnknownError",
+  "data": {
+    "message": "Unexpected server error. Check server logs for details.",
+    "ref": "err_82f9e7bd"
+  }
+}
+
+> build · mimo-v2.6-flash-free
+
