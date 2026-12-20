@@ -36,6 +36,7 @@ on:
         options:
           - internal
           - alpha
+          - production
       ios_track:
         description: Track iOS de destination
         required: false
@@ -86,8 +87,8 @@ jobs:
           case "$INPUT_PLATFORM" in
             android)
               case "$INPUT_ANDROID_TRACK" in
-                internal|alpha) ;;
-                *) fail "Android track must be internal or alpha" ;;
+                internal|alpha|production) ;;
+                *) fail "Android track must be internal, alpha or production" ;;
               esac
               ;;
             ios)
@@ -98,8 +99,8 @@ jobs:
               ;;
             both)
               case "$INPUT_ANDROID_TRACK" in
-                internal|alpha) ;;
-                *) fail "Android track must be internal or alpha" ;;
+                internal|alpha|production) ;;
+                *) fail "Android track must be internal, alpha or production" ;;
               esac
               case "$INPUT_IOS_TRACK" in
                 beta|release) ;;
