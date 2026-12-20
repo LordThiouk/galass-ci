@@ -1,0 +1,30 @@
+
+> build · deepseek-v4.1-flash-free
+
+→ Read /home/runner/work/_temp/oc/prompt.md
+
+$ pwd && ls -la && git branch --show-current && git rev-parse HEAD && git log -3 --oneline && ls
+/home/runner/work/lifeos-ci/lifeos-ci/target
+total 44
+drwxr-xr-x 7 runner runner 4096 Dec 20 06:19 .
+drwxr-xr-x 5 runner runner 4096 Dec 20 06:19 ..
+drwxr-xr-x 7 runner runner 4096 Dec 20 06:19 .git
+drwxr-xr-x 3 runner runner 4096 Dec 20 06:19 .github
+-rw-r--r-- 1 runner runner 6960 Dec 20 06:19 CLEANUP.md
+-rw-r--r-- 1 runner runner 1061 Dec 20 06:19 README.md
+-rw-r--r-- 1 runner runner 3843 Dec 20 06:19 REVIEW-CLEAN.md
+drwxr-xr-x 2 runner runner 4096 Dec 20 06:19 opencode
+drwxr-xr-x 2 runner runner 4096 Dec 20 06:19 prompts
+drwxr-xr-x 2 runner runner 4096 Dec 20 06:19 scripts
+fix/release-both-patch-ios-unpin-flutter
+64862c87e7b25d6effdf6867d141e0100622696f
+64862c8 ci: add Android keystore signing and allow_diffs option to shorebird-patch (#32)
+9a4b903 ci: accept Android SDK licenses before Shorebird/Fastlane Android builds (#31)
+41bd5ec ci: expose validate outputs in shorebird-patch and store-release (#30)
+CLEANUP.md
+README.md
+REVIEW-CLEAN.md
+opencode
+prompts
+scripts
+
