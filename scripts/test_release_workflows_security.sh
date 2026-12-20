@@ -129,7 +129,13 @@ def analyze_with_yaml(path, raw, doc):
         errors.append("inputs workflow_dispatch absents")
     else:
         inputs = wd["inputs"]
-        for name in ("app", "platform", "track"):
+        if k == "patch":
+            choice_names = ("app", "platform", "track")
+        elif k == "store":
+            choice_names = ("app", "platform", "android_track", "ios_track")
+        else:
+            choice_names = ("app", "platform")
+        for name in choice_names:
             cfg = inputs.get(name)
             if not isinstance(cfg, dict):
                 errors.append(f"input {name} absent")
@@ -141,14 +147,21 @@ def analyze_with_yaml(path, raw, doc):
         platform_cfg = inputs.get("platform") or {}
         if platform_cfg.get("options") and set(platform_cfg.get("options")) != {"android", "ios", "both"}:
             errors.append("options de platform invalides")
-        track_cfg = inputs.get("track") or {}
-        track_opts = set(track_cfg.get("options") or [])
-        if k == "patch" and track_opts != {"stable", "staging"}:
-            errors.append("options de track invalides pour patch")
-        if k == "store" and track_opts != {"internal", "alpha", "beta", "release"}:
-            errors.append("options de track invalides pour store")
-        if k == "patch" and "release_version" not in inputs:
-            errors.append("input release_version absent")
+        if k == "patch":
+            track_cfg = inputs.get("track") or {}
+            if set(track_cfg.get("options") or []) != {"stable", "staging"}:
+                errors.append("options de track invalides pour patch")
+            if "release_version" not in inputs:
+                errors.append("input release_version absent")
+        if k == "store":
+            if "track" in inputs:
+                errors.append("input track ne doit plus exister dans store-release")
+            android_track_cfg = inputs.get("android_track") or {}
+            if set(android_track_cfg.get("options") or []) != {"internal", "alpha"}:
+                errors.append("options de android_track invalides pour store")
+            ios_track_cfg = inputs.get("ios_track") or {}
+            if set(ios_track_cfg.get("options") or []) != {"beta", "release"}:
+                errors.append("options de ios_track invalides pour store")
 
     # 4b. validation regex de ref dans le job validate
     validate_job = jobs.get("validate")
@@ -225,15 +238,40 @@ def analyze_with_yaml(path, raw, doc):
             errors.append("--platforms=ios absent du patch iOS")
         if "--platforms=android" not in raw:
             errors.append("--platforms=android absent du patch Android")
+        ios_job = jobs.get("patch-ios")
+        if not isinstance(ios_job, dict):
+            errors.append("job patch-ios absent")
+        else:
+            ios_parts = []
+            for step in ios_job.get("steps") or []:
+                if not isinstance(step, dict):
+                    continue
+                if isinstance(step.get("run"), str):
+                    ios_parts.append(step["run"])
+                if isinstance(step.get("env"), dict):
+                    ios_parts.extend(f"{key}={value}" for key, value in step["env"].items())
+            ios_text = "\n".join(ios_parts)
+            if "ALLOW_DIFFS" not in ios_text:
+                errors.append("ALLOW_DIFFS absent du job patch-ios")
+            if "--allow-native-diffs --allow-asset-diffs" not in ios_text:
+                errors.append("--allow-native-diffs --allow-asset-diffs absent du job patch-ios")
 
     # Spécifique store
     if k == "store":
         if "USE_SHOREBIRD" not in raw:
             errors.append("USE_SHOREBIRD absent de store-release")
-        if "3.44.9" not in raw:
-            errors.append("3.44.9 absent de store-release")
         if "bundle exec fastlane android" not in raw or "bundle exec fastlane ios" not in raw:
             errors.append("commandes fastlane android/ios absentes")
+        if "requires two different tracks" in raw:
+            errors.append("platform=both encore rejeté dans store-release")
+        for name in ("android_track", "ios_track"):
+            if not re.search(r"(?m)^\s+" + name + r":", raw):
+                errors.append(f"input {name} absent de store-release")
+
+    if "3.44.9" in raw:
+        errors.append("épinglement Flutter 3.44.9 présent")
+    if "SHOREBIRD_FLUTTER_VERSION" in raw:
+        errors.append("SHOREBIRD_FLUTTER_VERSION présent")
 
     if "3.50.1" in raw:
         errors.append("version interdite 3.50.1 présente")
@@ -293,12 +331,26 @@ def analyze_text(path, raw):
     if expected_env and not re.search(r"(?m)^\s+environment:\s*" + re.escape(expected_env) + r"\s*$", raw):
         errors.append(f"environment {expected_env} absent")
 
-    for name in ("app", "platform", "track"):
+    if k == "patch":
+        choice_names = ("app", "platform", "track")
+    elif k == "store":
+        choice_names = ("app", "platform", "android_track", "ios_track")
+    else:
+        choice_names = ("app", "platform")
+    for name in choice_names:
         pattern = r"(?ms)^      " + name + r":\n(?:(?!^      \S).)*?^\s+type:\s*choice\s*$"
         if not re.search(pattern, raw):
             errors.append(f"input {name} doit être de type choice")
     if "A-Za-z0-9._/+-" not in raw or ".." not in raw:
         errors.append("validation regex de ref absente")
+    if k == "store":
+        if re.search(r"(?m)^      track:\s*$", raw):
+            errors.append("input track ne doit plus exister dans store-release")
+        if "requires two different tracks" in raw:
+            errors.append("platform=both encore rejeté dans store-release")
+        for platform_opt in ("android", "ios", "both"):
+            if not re.search(r"(?m)^          - " + platform_opt + r"\s*$", raw):
+                errors.append(f"option de platform {platform_opt} absente")
 
     for block in extract_run_blocks(raw):
         if re.search(r"\$\{\{\s*inputs\.", block) or re.search(r"\$\{\{\s*github\.event\.inputs\.", block):
@@ -325,13 +377,25 @@ def analyze_text(path, raw):
             errors.append("--platforms=ios absent du patch iOS")
         if "--platforms=android" not in raw:
             errors.append("--platforms=android absent du patch Android")
+        m = re.search(r"(?ms)^  patch-ios:\n(.*?)(?=^  \S|\Z)", raw)
+        if not m:
+            errors.append("job patch-ios absent")
+        else:
+            ios_block = m.group(1)
+            if "ALLOW_DIFFS" not in ios_block:
+                errors.append("ALLOW_DIFFS absent du job patch-ios")
+            if "--allow-native-diffs --allow-asset-diffs" not in ios_block:
+                errors.append("--allow-native-diffs --allow-asset-diffs absent du job patch-ios")
     if k == "store":
         if "USE_SHOREBIRD" not in raw:
             errors.append("USE_SHOREBIRD absent de store-release")
-        if "3.44.9" not in raw:
-            errors.append("3.44.9 absent de store-release")
         if "bundle exec fastlane android" not in raw or "bundle exec fastlane ios" not in raw:
             errors.append("commandes fastlane android/ios absentes")
+
+    if "3.44.9" in raw:
+        errors.append("épinglement Flutter 3.44.9 présent")
+    if "SHOREBIRD_FLUTTER_VERSION" in raw:
+        errors.append("SHOREBIRD_FLUTTER_VERSION présent")
 
     if "3.50.1" in raw:
         errors.append("version interdite 3.50.1 présente")
