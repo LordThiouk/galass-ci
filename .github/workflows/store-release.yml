@@ -312,6 +312,31 @@ jobs:
         with:
           ruby-version: '3.3'
 
+      - name: Ensure CocoaPods works with Ruby 3.3 and Bundler
+        run: |
+          set -euo pipefail
+          if ! gem list -i cocoapods >/dev/null 2>&1; then
+            gem install cocoapods --no-document
+          fi
+          REAL_POD="$(ruby -e 'puts File.join(Gem.bindir, "pod")')"
+          if [ ! -x "$REAL_POD" ]; then
+            REAL_POD="$(command -v pod || true)"
+          fi
+          [ -n "$REAL_POD" ] && [ -x "$REAL_POD" ] || { echo "pod introuvable" >&2; exit 1; }
+          COCOAPODS_BIN="$RUNNER_TEMP/cocoapods-bin"
+          mkdir -p "$COCOAPODS_BIN"
+          {
+            echo '#!/usr/bin/env bash'
+            echo 'set -euo pipefail'
+            echo 'unset RUBYOPT BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION || true'
+            printf 'exec "%s" "$@"\n' "$REAL_POD"
+          } > "$COCOAPODS_BIN/pod"
+          chmod +x "$COCOAPODS_BIN/pod"
+          echo "$COCOAPODS_BIN" >> "$GITHUB_PATH"
+          export PATH="$COCOAPODS_BIN:$PATH"
+          pod --version
+          env RUBYOPT=-rbundler/setup pod --version
+
       - name: Prepare App Store Connect API key
         env:
           ASC_P8_B64: ${{ secrets.ASC_KEY_P8_BASE64 }}

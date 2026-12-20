@@ -57,6 +57,25 @@ def kind_of(path, raw):
     return "unknown"
 
 
+def check_ios_cocoapods(text, errors):
+    if "gem install cocoapods --no-document" not in text:
+        errors.append("release-ios n'installe pas cocoapods dans le Ruby actif")
+    if "pod --version" not in text:
+        errors.append("release-ios ne vérifie pas pod --version")
+    unset_text = "\n".join(line for line in text.splitlines() if "unset " in line)
+    missing = [
+        var
+        for var in ("RUBYOPT", "BUNDLE_GEMFILE", "BUNDLE_BIN_PATH", "BUNDLER_SETUP")
+        if var not in unset_text
+    ]
+    if missing:
+        errors.append(
+            "release-ios ne nettoie pas l'environnement Bundler pour pod (manquant: "
+            + ", ".join(missing)
+            + ")"
+        )
+
+
 def analyze_with_yaml(path, raw, doc):
     errors = []
     k = kind_of(path, raw)
@@ -269,6 +288,15 @@ def analyze_with_yaml(path, raw, doc):
         for name in ("android_track", "ios_track"):
             if not re.search(r"(?m)^\s+" + name + r":", raw):
                 errors.append(f"input {name} absent de store-release")
+        ios_job = jobs.get("release-ios")
+        if not isinstance(ios_job, dict):
+            errors.append("job release-ios absent")
+        else:
+            ios_runs = []
+            for step in ios_job.get("steps") or []:
+                if isinstance(step, dict) and isinstance(step.get("run"), str):
+                    ios_runs.append(step["run"])
+            check_ios_cocoapods("\n".join(ios_runs), errors)
 
     if "3.44.9" in raw:
         errors.append("épinglement Flutter 3.44.9 présent")
@@ -409,6 +437,11 @@ def analyze_text(path, raw):
             errors.append("USE_SHOREBIRD absent de store-release")
         if "bundle exec fastlane android" not in raw or "bundle exec fastlane ios" not in raw:
             errors.append("commandes fastlane android/ios absentes")
+        m = re.search(r"(?ms)^  release-ios:\n(.*?)(?=^  \S|\Z)", raw)
+        if not m:
+            errors.append("job release-ios absent")
+        else:
+            check_ios_cocoapods(m.group(1), errors)
 
     if "3.44.9" in raw:
         errors.append("épinglement Flutter 3.44.9 présent")
