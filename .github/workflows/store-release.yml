@@ -364,9 +364,6 @@ jobs:
           echo "::add-mask::${AUTH_B64}"
           {
             echo "MATCH_GIT_BASIC_AUTHORIZATION=$AUTH_B64"
-            echo "GIT_CONFIG_COUNT=1"
-            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
-            echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $AUTH_B64"
           } >> "$GITHUB_ENV"
 
       - name: Install Ruby dependencies
