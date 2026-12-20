@@ -1,3 +1,54 @@
 
 > build · deepseek-v4.1-flash-free
 
+Silence 180s sans nouvelle sortie (journal=46 o) : coupure opencode pid=4158
+
+> build · subq-savant-1.4-free
+
+→ Read /home/runner/work/_temp/oc/prompt.md
+✗ pwd && ls -la && git status --short && git branch --show-current && git remote -v failed
+Error: The user has specified a rule which prevents you from using this specific tool call. Here are some of the relevant rules [{"permission":"*","action":"allow","pattern":"*"},{"permission":"bash","pattern":"*","action":"allow"},{"permission":"bash","pattern":"git push*","action":"deny"},{"permission":"bash","pattern":"git merge*","action":"deny"},{"permission":"bash","pattern":"gh *","action":"deny"},{"permission":"bash","pattern":"ssh *","action":"deny"},{"permission":"bash","pattern":"scp *","action":"deny"},{"permission":"bash","pattern":"sudo *","action":"deny"},{"permission":"bash","pattern":"*sudo *","action":"deny"},{"permission":"bash","pattern":"*git remote*","action":"deny"},{"permission":"bash","pattern":"*http.extraheader*","action":"deny"}]
+
+$ pwd && ls -la && git status --short && git branch --show-current
+/home/runner/work/lifeos-ci/lifeos-ci/target
+total 44
+drwxr-xr-x 7 runner runner 4096 Dec 20 20:14 .
+drwxr-xr-x 5 runner runner 4096 Dec 20 20:14 ..
+drwxr-xr-x 7 runner runner 4096 Dec 20 20:17 .git
+drwxr-xr-x 3 runner runner 4096 Dec 20 20:14 .github
+-rw-r--r-- 1 runner runner 6960 Dec 20 20:14 CLEANUP.md
+-rw-r--r-- 1 runner runner 1061 Dec 20 20:14 README.md
+-rw-r--r-- 1 runner runner 3843 Dec 20 20:14 REVIEW-CLEAN.md
+drwxr-xr-x 2 runner runner 4096 Dec 20 20:14 opencode
+drwxr-xr-x 2 runner runner 4096 Dec 20 20:14 prompts
+drwxr-xr-x 2 runner runner 4096 Dec 20 20:14 scripts
+fix/ios-cocoapods-bundler-env
+
+$ ls -la .github/workflows/ scripts/ && git log --oneline -5
+.github/workflows/:
+total 76
+drwxr-xr-x 2 runner runner  4096 Dec 20 20:14 .
+drwxr-xr-x 3 runner runner  4096 Dec 20 20:14 ..
+-rw-r--r-- 1 runner runner  8085 Dec 20 20:14 deploy-staging-branch.yml
+-rw-r--r-- 1 runner runner  2786 Dec 20 20:14 flutter-check.yml
+-rw-r--r-- 1 runner runner  8553 Dec 20 20:14 isa-human-tick.yml
+-rw-r--r-- 1 runner runner  8281 Dec 20 20:14 isa-ops.yml
+-rw-r--r-- 1 runner runner  1750 Dec 20 20:14 phpunit.yml
+-rw-r--r-- 1 runner runner 10767 Dec 20 20:14 shorebird-patch.yml
+-rw-r--r-- 1 runner runner 16108 Dec 20 20:14 store-release.yml
+
+scripts/:
+total 28
+drwxr-xr-x 2 runner runner  4096 Dec 20 20:14 .
+drwxr-xr-x 7 runner runner  4096 Dec 20 20:14 ..
+-rwxr-xr-x 1 runner runner 20390 Dec 20 20:14 test_release_workflows_security.sh
+9bee045 fix(ios): ensure CocoaPods works with Ruby 3.3 and Bundler (#36)
+9acc89f fix(ci): remove duplicate Authorization header for Fastlane Match (#35)
+2c99193 lifeos-ci task android-prod-galass-ci (feat/android-production-track) (#34)
+47fe083 lifeos-ci task galass-ci-release-both-unpin (fix/release-both-patch-ios-unpin-flutter) (#33)
+64862c8 ci: add Android keystore signing and allow_diffs option to shorebird-patch (#32)
+
+→ Read .github/workflows/store-release.yml
+→ Read scripts/test_release_workflows_security.sh
+✱ Grep "bundle exec fastlane|cocoapods-bin|pod --version|REAL_POD|COCOAPODS" in .github/workflows · 15 matches
+→ Read .github/workflows/shorebird-patch.yml
