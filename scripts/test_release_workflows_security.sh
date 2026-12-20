@@ -157,7 +157,7 @@ def analyze_with_yaml(path, raw, doc):
             if "track" in inputs:
                 errors.append("input track ne doit plus exister dans store-release")
             android_track_cfg = inputs.get("android_track") or {}
-            if set(android_track_cfg.get("options") or []) != {"internal", "alpha"}:
+            if set(android_track_cfg.get("options") or []) != {"internal", "alpha", "production"}:
                 errors.append("options de android_track invalides pour store")
             ios_track_cfg = inputs.get("ios_track") or {}
             if set(ios_track_cfg.get("options") or []) != {"beta", "release"}:
@@ -175,6 +175,8 @@ def analyze_with_yaml(path, raw, doc):
         validate_text = "\n".join(validate_runs)
         if "A-Za-z0-9._/+-" not in validate_text or ".." not in validate_text:
             errors.append("validation regex de ref absente du job validate")
+        if k == "store" and validate_text.count("internal|alpha|production") < 2:
+            errors.append("validate n'accepte pas production pour android_track (android et both)")
 
     # 4c/5/6/7/8. Parcours des steps
     checkout_count = 0
@@ -351,6 +353,12 @@ def analyze_text(path, raw):
         for platform_opt in ("android", "ios", "both"):
             if not re.search(r"(?m)^          - " + platform_opt + r"\s*$", raw):
                 errors.append(f"option de platform {platform_opt} absente")
+        android_block = re.search(r"(?ms)^      android_track:\n(.*?)(?=^      \S|\Z)", raw)
+        android_opts = set(re.findall(r"(?m)^          - (\S+)\s*$", android_block.group(1))) if android_block else set()
+        if android_opts != {"internal", "alpha", "production"}:
+            errors.append("options de android_track invalides pour store")
+        if k == "store" and raw.count("internal|alpha|production") < 2:
+            errors.append("validate n'accepte pas production pour android_track (android et both)")
 
     for block in extract_run_blocks(raw):
         if re.search(r"\$\{\{\s*inputs\.", block) or re.search(r"\$\{\{\s*github\.event\.inputs\.", block):
